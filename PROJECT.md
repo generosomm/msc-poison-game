@@ -35,6 +35,7 @@ The player id is separate from the device session on purpose: if a phone dies or
 - **Anonymous players get Supabase's `authenticated` role too.** So no policy or RPC may treat "authenticated" as "officer". Every admin-only policy and RPC checks `is_admin()` (lookup in `admins`).
 - Admin RPCs: `revoke execute ... from anon, public`; grant only to `authenticated`, then check `is_admin()` inside.
 - Supabase's "allow new sign-ups" must stay **on**: turning it off also blocks anonymous sign-ins (tested Dec 4). Email sign-ups are neutralised instead: email confirmation is required, the built-in mailer only reaches team members, and a confirmed stranger is still just a non-admin. Officer accounts are created by hand in the dashboard. Auth settings live in `supabase/config.jsonc` and are applied with `supabase config push`.
+- Players join from **anonymous sessions only** (`join_game` raises `officer_session` otherwise, migration 003); the player page tells a signed-in officer to use a private window.
 - `/host` is screen-shared, and the host is an admin, so the database would let it read secrets. `/host` code reads only `rounds.revealed_answer` and never queries `round_secrets`. This is a UI guard, not a database rule, so it is checked in review. On event day share the `/host` window, never the whole screen.
 
 ## RPCs

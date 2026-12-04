@@ -3,6 +3,9 @@
 -- BEGIN ... ROLLBACK, so nothing is left behind. Any failed check aborts.
 -- Note: now() is frozen inside one transaction, so timer tests move ends_at by hand.
 
+-- Start from "no running game" whatever the live state is (rolled back at the end).
+update public.games set phase = 'ended' where phase <> 'ended';
+
 create temp table t (k text primary key, v uuid);
 grant all on t to authenticated, anon;
 
@@ -10,7 +13,8 @@ grant all on t to authenticated, anon;
 create function pg_temp.as_user(p_uid uuid) returns void language plpgsql as $$
 begin
   perform set_config('request.jwt.claims',
-    json_build_object('sub', p_uid, 'role', 'authenticated')::text, true);
+    json_build_object('sub', p_uid, 'role', 'authenticated',
+      'is_anonymous', (select is_anonymous from auth.users where id = p_uid))::text, true);
   perform set_config('role', 'authenticated', true);
 end $$;
 
@@ -104,6 +108,7 @@ select pg_temp.as_user(pg_temp.id('a1'));
 insert into t select 'game', (public.create_game('Test')).id;
 do $$ begin
   perform pg_temp.expect_error('select public.create_game()', 'game_already_active');
+  perform pg_temp.expect_error('select public.join_game(''Officer Person'', true)', 'officer_session');
   assert (select count(*) from public.admins) = 1, 'admin sees own admin row';
 end $$;
 select public.set_lobby(pg_temp.id('game'), true, null);
@@ -136,6 +141,17 @@ reset role;
 select pg_temp.as_user(pg_temp.id('b4'));
 insert into t select 'p4', (public.join_game('Ana Reyes', true)).id;
 reset role;
+
+-- Join time limit: an expired deadline closes the lobby even while lobby_open is true
+update public.games set join_deadline = now() - interval '1 minute' where id = pg_temp.id('game');
+select pg_temp.as_user(pg_temp.id('b5'));
+do $$ begin
+  perform pg_temp.expect_error('select public.join_game(''Deadline Late'', true)', 'lobby_closed');
+  -- an existing name still answers name_taken, not lobby_closed
+  perform pg_temp.expect_error('select public.join_game(''Juan Dela Cruz'', true)', 'name_taken');
+end $$;
+reset role;
+update public.games set join_deadline = null where id = pg_temp.id('game');
 
 -- Admin creates a draft text round; players cannot see drafts or secrets
 select pg_temp.as_user(pg_temp.id('a1'));

@@ -30,3 +30,7 @@ Commands are pending until the app is scaffolded; record real ones here once the
 | `npm run test:db -- --migration <file>` | same, applying one new migration first (test before `supabase db push --remote`) |
 | `npm run test:api` | public-API check as an anonymous player (creates one anonymous user) |
 | `npm run build` / `npm run lint` | type-check + build / oxlint |
+
+## Click-testing officer + player in one browser
+
+Officer and player share browser storage on the same address, so use two origins: officer at `http://localhost:5173/admin`, player at `http://[::1]:5173/`. A private window works too. Test officer login: `TEST_OFFICER_EMAIL` / `TEST_OFFICER_PASSWORD` in `.env.local` (delete the account before the event).

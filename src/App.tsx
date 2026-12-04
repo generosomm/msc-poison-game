@@ -1,17 +1,19 @@
 import { XpWindow } from './components/XpWindow'
 import { Admin } from './screens/Admin'
+import { Host } from './screens/Host'
+import { Player } from './screens/Player'
 
 export default function App() {
   const path = window.location.pathname.replace(/\/+$/, '') || '/'
 
   return (
-    <main className="desktop">
-      {path === '/admin' ? (
+    <main className={path === '/host' ? 'desktop desktop-host' : 'desktop'}>
+      {path === '/' ? (
+        <Player />
+      ) : path === '/admin' ? (
         <Admin />
-      ) : path === '/' || path === '/host' ? (
-        <XpWindow title="MSC Poison Game">
-          <p>The game opens soon. Keep this link handy for the event.</p>
-        </XpWindow>
+      ) : path === '/host' ? (
+        <Host />
       ) : (
         <XpWindow title="Page not found">
           <p>

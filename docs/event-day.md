@@ -20,9 +20,17 @@ Remove one with `delete from public.admins where user_id = (select id from auth.
 
 ## Before the lobby opens
 
-1. Stress-test players deleted, game reset, rounds loaded and checked by a second officer.
+1. Stress-test players deleted, test game "Test run (Claude)" ended/deleted, test officer `claude-test@msc-poison-game.test` deleted (Supabase > Authentication > Users), real game created, rounds loaded and checked by a second officer.
 2. All admins signed in. Host screen readable in a test screen share. **Share the `/host` window only, never the whole screen**: the admin panel shows every poison.
 3. Supabase project awake (open the dashboard that morning).
+
+## After the event (deadline: Jan 4, 2027, the 30-day promise in the privacy notice)
+
+1. Export the final roster CSV if winners need it for prizes.
+2. Delete game data: `delete from public.games;` (cascades to rounds, secrets, players, answers).
+3. Delete anonymous player accounts: `delete from auth.users where is_anonymous;` (deleting players does not remove these).
+4. Delete the test officer `claude-test@msc-poison-game.test` if still there.
+5. Restore the paused Supabase project **ojt-hunter** (dashboard > project > Restore).
 
 ## Round content format
 

@@ -1,5 +1,9 @@
 # Privacy notice (DRAFT for SDAO review)
 
+**The text players actually see is `src/content/PrivacyNotice.tsx`; review that file, not the draft below.** Live since S02 with retention **30 days** and contact **MSC Gaming Committee officers via the event Teams chat** (Merwin, Dec 4). Deletion steps: `docs/event-day.md` > After the event.
+
+For SDAO: Supabase Auth also logs IP addresses and request metadata for sign-ins (including anonymous ones). The live notice does not mention this yet; decide whether it should.
+
 Draft only. Not legal advice and not a compliance claim. Fill the bracketed items, then have SDAO / the NU data privacy office check it against the Data Privacy Act of 2012 (RA 10173) and NU's own policy before the event.
 
 ---
