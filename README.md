@@ -2,7 +2,7 @@
 
 A live elimination party game for Microsoft Student Community NU Laguna's Teams event on Dec 5, 2026. Players open a link, join with their name, and try to avoid the hidden "poison" answer each round.
 
-**Status: planning only. No app code yet.** No live URL yet.
+**Status: starter app deployed (placeholder screen only).** Live: https://msc-poison-game.vercel.app · Code: private repo `generosomm/msc-poison-game` (pushes to `main` auto-deploy on Vercel project `msc-poison-game`, team mriouss' projects).
 
 ## Read in this order
 
@@ -16,4 +16,12 @@ A live elimination party game for Microsoft Student Community NU Laguna's Teams 
 
 ## Setup
 
-Pending until S01 scaffolds the app. Needs: Node.js, a Supabase project, a Vercel account.
+Needs Node.js 24+.
+
+```
+npm install
+npm run dev      # local dev server
+npm run build    # type-check + production build
+```
+
+`.env.local` (gitignored) holds `SUPABASE_DB_PASSWORD` for the Supabase CLI. Never commit it or paste it anywhere. Supabase project: pending (free project limit; see sprint plan).

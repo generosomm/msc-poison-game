@@ -21,7 +21,7 @@ Never cut: join + lock, grouped review, reveal, revive, reconnect refetch, secre
 
 ## Current handoff
 
-Planning docs written (Dec 4). Workflow: Universal Web Dev for the whole project in this conversation. Event time: **pending**, it sets the latest time for the committee test run. Next: Merwin creates the Supabase project and Vercel access (no keys pasted in chat), sends the event time and round content, then start S01.
+Planning docs written (Dec 4). Workflow: Universal Web Dev for the whole project in this conversation. Event time: **pending**, it sets the latest time for the committee test run. Setup (Dec 4): Vite + React + TS starter deployed at https://msc-poison-game.vercel.app from private repo `generosomm/msc-poison-game` (Vercel Git-connected). Supabase CLI logged in. Supabase project **not created yet**: the account is at its 2 free active projects; Merwin chose to pause `ojt-hunter` (done in dashboard by Merwin). Next: create `msc-poison-game` in ap-southeast-1 (DB password already in `.env.local`), enable anonymous sign-ins, disable email sign-ups, then start S01 migrations. Event time and round content still pending.
 
 ## Pending decisions (do not block S01)
 
