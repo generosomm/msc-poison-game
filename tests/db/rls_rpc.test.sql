@@ -77,6 +77,13 @@ begin
   assert v_bad is null, 'write grants to anon/authenticated: ' || coalesce(v_bad, '');
 end $$;
 
+-- Realtime publication: only games and game_stats (fan-out limit, migration 004)
+do $$ begin
+  assert (select array_agg(tablename::text order by tablename) from pg_publication_tables
+           where pubname = 'supabase_realtime' and schemaname = 'public') = array['game_stats', 'games'],
+    'realtime publication must be exactly games + game_stats';
+end $$;
+
 -- Normalizer
 do $$ begin
   assert private.normalize_answer('  Ñiño -- SDAO!! ') = 'nino sdao', 'normalize accents/punct';
@@ -114,6 +121,12 @@ end $$;
 select public.set_lobby(pg_temp.id('game'), true, null);
 reset role;
 
+-- Fan-out check: remember the games row version (ctid changes on every update;
+-- now() is frozen in this transaction, so updated_at cannot show it).
+create temp table tc (k text primary key, c tid);
+grant all on tc to authenticated, anon;
+insert into tc select 'lobby', ctid from public.games where id = pg_temp.id('game');
+
 -- Joining
 select pg_temp.as_user(pg_temp.id('b1'));
 insert into t select 'p1', (public.join_game('  Juan   Dela Cruz ', true)).id;
@@ -141,6 +154,11 @@ reset role;
 select pg_temp.as_user(pg_temp.id('b4'));
 insert into t select 'p4', (public.join_game('Ana Reyes', true)).id;
 reset role;
+do $$ begin
+  assert (select ctid from public.games where id = pg_temp.id('game')) = (select c from tc where k = 'lobby'),
+    'joins must not update games (fan-out)';
+  assert (select player_count = 4 and alive_count = 4 from public.game_stats where game_id = pg_temp.id('game')), 'stats count joins';
+end $$;
 
 -- Join time limit: an expired deadline closes the lobby even while lobby_open is true
 update public.games set join_deadline = now() - interval '1 minute' where id = pg_temp.id('game');
@@ -160,7 +178,7 @@ insert into t select 'r1', (public.create_round(pg_temp.id('game'), 'text', 'NU-
 do $$ begin
   assert (select poison_keys from public.round_secrets where round_id = pg_temp.id('r1'))
     @> array['sdao', 'student development and activities office'], 'poison keys normalized';
-  assert (select player_count from public.games where id = pg_temp.id('game')) = 4, 'player_count 4';
+  assert (select player_count from public.game_stats where game_id = pg_temp.id('game')) = 4, 'player_count 4';
 end $$;
 reset role;
 
@@ -221,15 +239,19 @@ do $$ begin
   assert (select count(*) from public.answers where round_id = pg_temp.id('r1')) = 3, 'admin sees all answers';
 end $$;
 select public.close_round(pg_temp.id('r1'));
-do $$ begin
+do $$
+declare c tid := (select ctid from public.games where id = pg_temp.id('game'));
+begin
   assert public.eliminate_answer_group(pg_temp.id('r1'), 'lol') = 1, 'troll group eliminated';
+  assert (select ctid from public.games where id = pg_temp.id('game')) = c, 'answer-group elimination must not update games';
   assert public.reveal_round(pg_temp.id('r1')) = '{"poison": 1, "no_answer": 1}'::jsonb, 'reveal counts';
   assert (select status = 'eliminated' and eliminated_reason = 'poison' from public.players where id = pg_temp.id('p1')), 'p1 poison';
   assert (select status = 'alive' from public.players where id = pg_temp.id('p2')), 'p2 alive';
   assert (select eliminated_reason = 'invalid' from public.players where id = pg_temp.id('p3')), 'p3 invalid';
   assert (select eliminated_reason = 'no_answer' from public.players where id = pg_temp.id('p4')), 'p4 no answer';
-  assert (select alive_count = 1 and player_count = 4 from public.games where id = pg_temp.id('game')), 'counts after reveal';
+  assert (select alive_count = 1 and player_count = 4 from public.game_stats where game_id = pg_temp.id('game')), 'counts after reveal';
   assert (select revealed_answer = 'SDAO' from public.rounds where id = pg_temp.id('r1')), 'answer revealed';
+  assert (select ctid from public.games where id = pg_temp.id('game')) <> c, 'reveal nudges games';
   perform pg_temp.expect_error(format('select public.reveal_round(%L)', pg_temp.id('r1')), 'round_not_revealable');
 end $$;
 reset role;
@@ -242,14 +264,20 @@ reset role;
 
 -- Undo round 1, then manual eliminate / revive are idempotent
 select pg_temp.as_user(pg_temp.id('a1'));
-do $$ begin
+do $$
+declare c tid := (select ctid from public.games where id = pg_temp.id('game'));
+begin
   assert public.undo_round(pg_temp.id('r1')) = 3, 'undo revives 3';
-  assert (select alive_count from public.games where id = pg_temp.id('game')) = 4, 'all alive after undo';
+  assert (select ctid from public.games where id = pg_temp.id('game')) <> c, 'undo nudges games';
+  c := (select ctid from public.games where id = pg_temp.id('game'));
+  assert (select alive_count from public.game_stats where game_id = pg_temp.id('game')) = 4, 'all alive after undo';
   assert public.eliminate_player(pg_temp.id('p4'), 'cam') = true, 'eliminate once';
   assert public.eliminate_player(pg_temp.id('p4'), 'cam') = false, 'second eliminate is a no-op';
-  assert (select alive_count from public.games where id = pg_temp.id('game')) = 3, 'counted once';
+  assert (select ctid from public.games where id = pg_temp.id('game')) = c, 'cam elimination must not update games';
+  assert (select alive_count from public.game_stats where game_id = pg_temp.id('game')) = 3, 'counted once';
   assert public.revive_player(pg_temp.id('p4')) = true, 'revive';
-  assert (select alive_count from public.games where id = pg_temp.id('game')) = 4, 'alive after revive';
+  assert (select ctid from public.games where id = pg_temp.id('game')) <> c, 'revive nudges games';
+  assert (select alive_count from public.game_stats where game_id = pg_temp.id('game')) = 4, 'alive after revive';
 end $$;
 
 -- Round 2: timer expiry is enforced by the server

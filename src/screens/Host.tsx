@@ -87,8 +87,8 @@ function HostStage() {
           </div>
         </div>
         <p className="host-count">
-          <span className="tabular">{active.player_count}</span>{' '}
-          {active.player_count === 1 ? 'player' : 'players'} joined
+          <span className="tabular">{players.length}</span>{' '}
+          {players.length === 1 ? 'player' : 'players'} joined
         </p>
         <ul className="name-chips" aria-label="Players who joined">
           {players.map((p) => (

@@ -5,9 +5,16 @@ export type Game = {
   lobby_open: boolean
   join_deadline: string | null
   current_round_id: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** Live counts, kept apart from games so joins do not nudge every player (migration 004). */
+export type GameStats = {
+  game_id: string
   player_count: number
   alive_count: number
-  created_at: string
+  updated_at: string
 }
 
 export type Player = {

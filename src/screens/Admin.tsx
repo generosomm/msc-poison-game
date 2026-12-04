@@ -3,7 +3,7 @@ import { XpWindow } from '../components/XpWindow'
 import { formatCountdown, serverNow, useServerNow } from '../lib/clock'
 import { downloadRosterCsv } from '../lib/csv'
 import { friendlyError } from '../lib/errors'
-import { useLatestGame, useRoster } from '../lib/live'
+import { useGameStats, useLatestGame, useRoster } from '../lib/live'
 import { useOfficer, useSession } from '../lib/session'
 import { supabase } from '../lib/supabase'
 import type { Game, Player } from '../lib/types'
@@ -136,6 +136,7 @@ const DEADLINE_OPTIONS = [
 function GameControls({ game, onChange }: { game: Game; onChange: () => void }) {
   const { busy, error, run } = useAction()
   const now = useServerNow()
+  const stats = useGameStats(game.id, true)
   const [minutes, setMinutes] = useState(10)
   const deadline = game.join_deadline ? Date.parse(game.join_deadline) : null
   const joinable = game.phase === 'lobby' && game.lobby_open && (deadline === null || now < deadline)
@@ -169,11 +170,11 @@ function GameControls({ game, onChange }: { game: Game; onChange: () => void }) 
       <dl className="stats">
         <div>
           <dt>Players</dt>
-          <dd className="tabular">{game.player_count}</dd>
+          <dd className="tabular">{stats?.player_count ?? '…'}</dd>
         </div>
         <div>
           <dt>Alive</dt>
-          <dd className="tabular">{game.alive_count}</dd>
+          <dd className="tabular">{stats?.alive_count ?? '…'}</dd>
         </div>
         <div>
           <dt>Lobby</dt>

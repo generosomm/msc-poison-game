@@ -3,7 +3,7 @@ import { XpWindow } from '../components/XpWindow'
 import { PrivacyNotice } from '../content/PrivacyNotice'
 import { formatCountdown, useServerNow } from '../lib/clock'
 import { friendlyError } from '../lib/errors'
-import { useLatestGame, useOwnPlayer } from '../lib/live'
+import { useGameStats, useLatestGame, useOwnPlayer } from '../lib/live'
 import { useSession } from '../lib/session'
 import { supabase } from '../lib/supabase'
 import type { Game, Player as PlayerRow } from '../lib/types'
@@ -13,7 +13,7 @@ export function Player() {
   const { game, loading: gameLoading, failed } = useLatestGame()
   const uid = session?.user.is_anonymous ? session.user.id : null
   const activeGameId = game && game.phase !== 'ended' ? game.id : null
-  const { player, loading: playerLoading, setPlayer } = useOwnPlayer(activeGameId, uid)
+  const { player, loading: playerLoading, setPlayer } = useOwnPlayer(activeGameId, uid, game?.updated_at ?? null)
   // Signing in mid-join changes the session; keep the form up instead of a loading flash.
   const [joining, setJoining] = useState(false)
 
@@ -166,6 +166,7 @@ function JoinForm({
 
 function Joined({ game, player }: { game: Game; player: PlayerRow }) {
   const { remainingMs } = useLobbyState(game)
+  const stats = useGameStats(game.id, false)
 
   if (player.status === 'eliminated') {
     return (
@@ -185,19 +186,32 @@ function Joined({ game, player }: { game: Game; player: PlayerRow }) {
       </p>
       {game.phase === 'lobby' ? (
         <p>
-          Waiting for the host to start. <span className="tabular">{game.player_count}</span>{' '}
-          {game.player_count === 1 ? 'player has' : 'players have'} joined
-          {remainingMs !== null && (
+          Waiting for the host to start.
+          {stats && (
             <>
-              ; joining closes in <span className="tabular">{formatCountdown(remainingMs)}</span>
+              {' '}
+              <span className="tabular">{stats.player_count}</span>{' '}
+              {stats.player_count === 1 ? 'player has' : 'players have'} joined.
             </>
           )}
-          .
+          {remainingMs !== null && (
+            <>
+              {' '}
+              Joining closes in <span className="tabular">{formatCountdown(remainingMs)}</span>.
+            </>
+          )}
         </p>
       ) : (
         <p>
-          The game is on. <span className="tabular">{game.alive_count}</span> of{' '}
-          <span className="tabular">{game.player_count}</span> players still alive. Rounds appear here.
+          The game is on.
+          {stats && (
+            <>
+              {' '}
+              <span className="tabular">{stats.alive_count}</span> of{' '}
+              <span className="tabular">{stats.player_count}</span> players still alive.
+            </>
+          )}{' '}
+          Rounds appear here.
         </p>
       )}
       <p className="hint">Keep this page open. If you switch apps, it catches up when you come back.</p>

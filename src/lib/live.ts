@@ -1,20 +1,33 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { supabase } from './supabase'
-import type { Game, Player } from './types'
+import type { Game, GameStats, Player } from './types'
 
 /**
- * Re-runs `load` on start, on any realtime change matched by `subscribe`,
- * when the channel (re)connects, and when the tab becomes visible again.
- * Phones drop websockets in the background and missed changes are not
- * replayed, so refetching is the source of truth; realtime is only a nudge.
+ * Re-runs `load` on start, on any realtime change matched by `filter`,
+ * when the channel (re)connects, when the tab becomes visible again, and
+ * every `pollMs` while visible. Phones drop websockets in the background and
+ * missed changes are not replayed, so refetching is the source of truth;
+ * realtime is only a nudge.
+ *
+ * Realtime budget (Supabase Free: 100 messages/s, one change to N subscribers
+ * = N messages): only games and game_stats are published. Everyone watches
+ * games, which changes only on transitions; only officer/host screens watch
+ * game_stats, which changes on every join and elimination.
  */
 function useLiveQuery(
   key: string | null,
   load: () => Promise<void>,
   filter: { table: string; filter?: string } | null,
+  pollMs?: number,
+  nudge?: string | null,
 ) {
   const channelName = useId()
   const timer = useRef<number | undefined>(undefined)
+
+  // An outside signal (e.g. games.updated_at) that this data may have changed.
+  useEffect(() => {
+    if (key && nudge) void load()
+  }, [key, nudge, load])
 
   useEffect(() => {
     if (!key) return
@@ -36,13 +49,19 @@ function useLiveQuery(
     }
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('online', refetch)
+    const poll = pollMs
+      ? window.setInterval(() => {
+          if (document.visibilityState === 'visible') void load()
+        }, pollMs)
+      : undefined
     return () => {
+      window.clearInterval(poll)
       window.clearTimeout(timer.current)
       if (channel) void supabase.removeChannel(channel)
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener('online', refetch)
     }
-  }, [key, load, filter?.table, filter?.filter, channelName]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, load, filter?.table, filter?.filter, channelName, pollMs]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** The newest game (running or just ended), live. */
@@ -61,12 +80,37 @@ export function useLatestGame() {
       .maybeSingle<Game>()
     setState((prev) => (error ? { ...prev, loading: false, failed: true } : { loading: false, game: data, failed: false }))
   }, [])
-  useLiveQuery('games', load, GAMES_FILTER)
+  useLiveQuery('games', load, GAMES_FILTER, 8000) // poll: safety net if realtime silently dropped
   return { ...state, reload: load }
 }
 const GAMES_FILTER = { table: 'games' }
 
-/** All players of a game (officers only; RLS returns just your own row otherwise). */
+/**
+ * Player and alive counts. Officer and host screens get them live; players
+ * pass live = false and poll instead, so 80 joins do not become 80 x 80
+ * realtime messages.
+ */
+export function useGameStats(gameId: string | null, live: boolean) {
+  const [stats, setStats] = useState<GameStats | null>(null)
+  const load = useCallback(async () => {
+    if (!gameId) return
+    const { data, error } = await supabase
+      .from('game_stats')
+      .select('*')
+      .eq('game_id', gameId)
+      .maybeSingle<GameStats>()
+    if (!error) setStats(data)
+  }, [gameId])
+  const filter = gameId && live ? { table: 'game_stats', filter: `game_id=eq.${gameId}` } : null
+  useLiveQuery(gameId ? `stats:${gameId}:${live}` : null, load, filter, live ? undefined : 15000)
+  return gameId && stats?.game_id === gameId ? stats : null
+}
+
+/**
+ * All players of a game (officers only; RLS returns just your own row otherwise).
+ * players is not in the realtime publication; every change to it also bumps
+ * game_stats (counts, or the device-reset touch), so that is the nudge.
+ */
 export function useRoster(gameId: string | null) {
   const [players, setPlayers] = useState<Player[]>([])
   const load = useCallback(async () => {
@@ -78,13 +122,18 @@ export function useRoster(gameId: string | null) {
       .order('joined_at', { ascending: true })
     if (!error && data) setPlayers(data as Player[])
   }, [gameId])
-  const filter = gameId ? { table: 'players', filter: `game_id=eq.${gameId}` } : null
+  const filter = gameId ? { table: 'game_stats', filter: `game_id=eq.${gameId}` } : null
   useLiveQuery(gameId, load, filter)
   return { players: gameId ? players : [], reload: load }
 }
 
-/** The signed-in player's own row in a game, live. */
-export function useOwnPlayer(gameId: string | null, uid: string | null) {
+/**
+ * The signed-in player's own row in a game. Not subscribed (see the realtime
+ * budget above): re-read whenever the game row changes (`nudge` = games.updated_at:
+ * round close/reveal, revive, lobby changes) and every 10 s, which is how a cam
+ * elimination reaches the phone.
+ */
+export function useOwnPlayer(gameId: string | null, uid: string | null, nudge: string | null) {
   const [player, setPlayer] = useState<Player | null>(null)
   const [loaded, setLoaded] = useState<string | null>(null)
   const key = gameId && uid ? `${gameId}:${uid}` : null
@@ -101,8 +150,7 @@ export function useOwnPlayer(gameId: string | null, uid: string | null) {
       setLoaded(`${gameId}:${uid}`)
     }
   }, [gameId, uid])
-  const filter = uid ? { table: 'players', filter: `auth_uid=eq.${uid}` } : null
-  useLiveQuery(key, load, filter)
+  useLiveQuery(key, load, null, 10000, nudge)
   return {
     player: key && loaded === key ? player : null,
     loading: key !== null && loaded !== key,

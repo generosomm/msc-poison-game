@@ -19,7 +19,8 @@ No Vercel serverless functions. Every rule (timer, secrecy, elimination) lives i
 
 | Table | Key columns | Who can read |
 | --- | --- | --- |
-| `games` | id, phase (`lobby`/`playing`/`ended`), lobby_open, join_deadline, current_round_id, alive_count | everyone |
+| `games` | id, phase (`lobby`/`playing`/`ended`), lobby_open, join_deadline, current_round_id, updated_at | everyone |
+| `game_stats` | game_id, player_count, alive_count, updated_at (migration 004) | everyone |
 | `rounds` | id, game_id, number, mode (`text`/`cam`), category, status (`draft`/`open`/`closed`/`revealed`), ends_at, revealed_answer | players: non-draft only; admins: all |
 | `round_secrets` | round_id, poison, aliases[] | admins only |
 | `players` | id (own uuid), auth_uid (unique, nullable), rejoin_allowed, game_id, full_name, name_key (unique per game), status (`alive`/`eliminated`), eliminated_round_id, eliminated_reason, consent_at | own row (`auth_uid = auth.uid()`); admins all |
@@ -46,13 +47,16 @@ Admin (each checks `is_admin()`): `set_lobby(open, deadline)`, `create_round(mod
 Rules inside the RPCs:
 - Timer is the server's `ends_at`; `submit_answer` refuses after `ends_at` + 2 s grace. Clients show a countdown corrected by `server_now()`.
 - Answer normalization: lowercase, trim, strip accents and punctuation, collapse spaces, max 60 characters (answers up to 60 typed characters). Lives only in SQL (`private.normalize_answer`); the server is the only judge.
-- Eliminations are idempotent (`where status = 'alive'`), so two admins clicking the same player is safe. `alive_count` is recomputed in the same transaction.
+- Eliminations are idempotent (`where status = 'alive'`), so two admins clicking the same player is safe. `game_stats` counts are recomputed in the same transaction.
 
 ## Realtime
 
-`games`, `rounds`, `players` and `answers` are added to the `supabase_realtime` publication in migration 001.
+**Budget.** Supabase Free allows 100 realtime messages per second, and one change delivered to N subscribers counts as N messages. With ~85 clients, anything every player watches must change rarely. So since migration 004 only two tables are published (a DB test enforces this):
 
-Players subscribe to `games` (one row) and their own `players` row. Admin/host subscribe to `players`, `answers` for the current round, and `games`. Stress test confirms delivery at 80 players (A9).
+- `games`: watched by everyone. It changes only on transitions: lobby open/lock/deadline, round start (`start_round`), round close and reveal (trigger), revivals (one statement-level trigger per RPC, not per row), end. About one message per client per transition.
+- `game_stats`: counts, plus a touch on device reset. Watched only by officer and host screens (roster refetch). Changes on every join and elimination.
+
+`players`, `rounds` and `answers` are not published. Players re-read their own row whenever `games.updated_at` changes and every 10 s (that poll is how a cam elimination reaches a phone), read counts every 15 s, and re-read `games` every 8 s as a safety net. S03 must follow the same rule: player screens read the current round when `games` changes; the officer answer review refreshes on a short poll while a round is open, not through a published table. Stress test confirms delivery at 80 players (A9).
 
 **Reconnect = refetch.** Phones drop the websocket when the browser goes to the background (very likely here, since players switch between the Teams app and the browser), and missed changes are not replayed. On every reconnect and every `visibilitychange` back to visible, the client re-reads the game row, the current round and its own player row. The player screen shows the category and countdown itself, so nobody depends on seeing the screen share.
 
