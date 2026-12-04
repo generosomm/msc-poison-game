@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useEffect, useState } from 'react'
 import { XpWindow } from '../components/XpWindow'
 import { formatCountdown, serverNow, useServerNow } from '../lib/clock'
 import { downloadRosterCsv } from '../lib/csv'
@@ -8,6 +8,7 @@ import { useLatestGame, useRoster, useRounds } from '../lib/live'
 import { useCurrentEmail, useOfficer, useSession } from '../lib/session'
 import { supabase } from '../lib/supabase'
 import type { Game, Player } from '../lib/types'
+import { GameReport, PastGames } from './AdminHistory'
 import { RoundsPanel } from './AdminRounds'
 
 export function Admin() {
@@ -51,9 +52,25 @@ function SignOut() {
   )
 }
 
+// A game report lives at /admin#report-<id>, so the browser Back button returns to the controls.
+const reportFromHash = () => window.location.hash.match(/^#report-([0-9a-f-]{36})$/)?.[1] ?? null
+
 function ControlPanel({ email }: { email: string }) {
   const { game, loading, reload } = useLatestGame(3000)
   const active = game && game.phase !== 'ended' ? game : null
+  const [reportId, setReportId] = useState(reportFromHash)
+  useEffect(() => {
+    const sync = () => {
+      setReportId(reportFromHash())
+      window.scrollTo(0, 0)
+    }
+    window.addEventListener('hashchange', sync)
+    return () => window.removeEventListener('hashchange', sync)
+  }, [])
+
+  if (reportId) {
+    return <GameReport gameId={reportId} liveGame={!!active} onBack={() => (window.location.hash = '')} />
+  }
 
   return (
     <XpWindow title="Officer Control Panel" wide>
@@ -86,6 +103,7 @@ function ControlPanel({ email }: { email: string }) {
       ) : (
         <NewGame lastGame={game} onCreated={reload} />
       )}
+      <PastGames onOpen={(id) => (window.location.hash = `report-${id}`)} />
     </XpWindow>
   )
 }

@@ -1,18 +1,93 @@
 // Development only (never in the live build): every player screen with sample
 // data, so layouts can be checked on any screen size without joining a real game.
-// Open /dev?s=round, add &long=1 for worst-case names and answers.
+// Open /dev?s=round, add &long=1 for worst-case names and answers. /dev?s=report: a 100-player game report.
 import { SoundButton } from '../components/SoundButton'
 import { TitleBarControls } from '../components/titleBar'
-import type { Game, Player, Round } from '../lib/types'
+import { buildReport, type RawReport, type ReportRound } from '../lib/report'
+import type { Answer, Game, Player, Round } from '../lib/types'
+import { ReportView } from '../screens/AdminHistory'
 import { Eliminated, GameOver, Joined, JoinForm, RoundScreen } from '../screens/Player'
 
 const FAKE = '00000000-0000-4000-8000-000000000000'
 const NOW = Date.now() // page load time; the preview timers count down from here
 
+/** A made-up finished game the size of the event: 100 players, 12 rounds. */
+function fakeReport(long: boolean) {
+  const at = (min: number) => new Date(NOW - (90 - min) * 60_000).toISOString()
+  const game: Game = {
+    id: 'g',
+    title: long ? 'MSC Poison Game: December General Assembly Grand Finals Edition' : 'MSC Poison Game',
+    phase: 'ended',
+    lobby_open: false,
+    join_deadline: null,
+    current_round_id: null,
+    target_winners: 5,
+    created_at: at(0),
+    updated_at: at(80),
+  }
+  const players: Player[] = Array.from({ length: 100 }, (_, i) => ({
+    id: `p${i}`,
+    game_id: 'g',
+    auth_uid: null,
+    rejoin_allowed: false,
+    full_name: long && i % 7 === 0 ? `Maria Clarissa Bernadette de los Santos-Villanueva ${i}` : `Player ${i + 1} Dela Cruz`,
+    status: 'alive',
+    eliminated_reason: null,
+    eliminated_round_id: null,
+    eliminated_at: null,
+    joined_at: at(i % 10),
+  }))
+  const words = ['mango', 'banana', 'apple', 'durian', 'lanzones', 'Polytechnicuniversityofthephilippines', 'rambutan', 'guava', 'atis', 'chico', 'santol', 'kiwi']
+  const rounds: ReportRound[] = []
+  let alive = players.slice(1) // player 1 is taken out by an officer before round 1
+  Object.assign(players[0], { status: 'eliminated', eliminated_reason: 'manual' })
+  for (let n = 1; n <= 12 && alive.length > 5; n++) {
+    const id = `r${n}`
+    const cam = n % 4 === 0
+    const answers: Answer[] = []
+    const out: { p: Player; reason: Player['eliminated_reason'] }[] = []
+    alive.forEach((p, i) => {
+      if (cam) {
+        if ((i + n) % 6 === 0) out.push({ p, reason: 'cam' })
+        return
+      }
+      if ((i + n) % 23 === 0) return out.push({ p, reason: 'no_answer' })
+      const w = words[(i * (n + 3)) % (long ? 12 : 9) % (i % 3 === 0 ? 2 : 12)] ?? 'mango'
+      answers.push({ round_id: id, player_id: p.id, raw: w, normalized: w.toLowerCase(), submitted_at: at(n * 5) })
+    })
+    let poison: string | null = null
+    if (!cam) {
+      const counts = new Map<string, number>()
+      answers.forEach((a) => counts.set(a.normalized, (counts.get(a.normalized) ?? 0) + 1))
+      poison = [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0]
+      answers.filter((a) => a.normalized === poison).forEach((a) => out.push({ p: players.find((p) => p.id === a.player_id)!, reason: 'poison' }))
+    }
+    out.forEach(({ p, reason }) => Object.assign(p, { status: 'eliminated', eliminated_reason: reason, eliminated_round_id: id }))
+    const gone = new Set(out.map((o) => o.p.id))
+    alive = alive.filter((p) => !gone.has(p.id))
+    rounds.push({
+      id,
+      game_id: 'g',
+      number: n,
+      mode: cam ? 'cam' : 'text',
+      category: long && n === 2 ? 'Something you would bring to a beach outing with your blockmates' : cam ? 'Gadget' : 'Fruit',
+      status: 'revealed',
+      started_at: at(n * 5),
+      ends_at: at(n * 5 + 1),
+      revealed_answer: cam ? 'Phone' : poison,
+      poisonKeys: poison ? [poison] : [],
+      answers,
+    })
+  }
+  const raw: RawReport = { game, players, rounds }
+  return buildReport(raw)
+}
+
 export function Gallery() {
   const q = new URLSearchParams(window.location.search)
   const s = q.get('s') ?? 'join'
   const long = q.get('long') === '1'
+  if (s === 'report') return <ReportView report={fakeReport(long)} onBack={() => {}} liveGame={false} />
   const now = NOW
   const iso = (ms: number) => new Date(now + ms).toISOString()
   const name = long ? 'Maria Clarissa Bernadette de los Santos-Villanueva' : 'Juan Dela Cruz'

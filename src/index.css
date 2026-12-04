@@ -1568,3 +1568,105 @@ textarea {
   padding-top: 10px;
   border-top: 1px solid #d0d0bf;
 }
+
+/* ---------- officer: past games and reports ---------- */
+.past-games {
+  margin: 4px 0 0;
+}
+
+.past-games-body {
+  padding: 0 12px 12px;
+}
+
+.past-list tr.clickable {
+  cursor: pointer;
+}
+
+.link-button {
+  min-height: 0;
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: #0a3fa8;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.report-date {
+  margin: 0 0 6px;
+  color: var(--muted);
+}
+
+/* players left after each round */
+.survival {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.survival li {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr 3rem;
+  align-items: center;
+  gap: 10px;
+}
+
+.survival-label {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.survival-track {
+  height: 18px;
+  border: 1px solid #a5a497;
+  background: #fff;
+}
+
+.survival-bar {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  background: linear-gradient(180deg, #6fcf4f 0%, #2e8f1f 100%);
+}
+
+.survival-count {
+  font-weight: 700;
+  text-align: right;
+}
+
+/* one dropdown per round */
+/* summary stays a list item so its arrow shows; the counts follow the title */
+.round-report summary {
+  overflow-wrap: anywhere;
+}
+
+.round-meta {
+  margin-left: 10px;
+  color: var(--muted);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.round-report-body {
+  padding: 0 12px 12px;
+}
+
+.round-report-body > p:first-child {
+  margin-top: 0;
+}
+
+.out-heading {
+  margin: 12px 0 4px;
+  font-weight: 700;
+}
+
+.out-list {
+  margin: 0;
+  padding-left: 20px;
+  columns: 2 200px;
+}

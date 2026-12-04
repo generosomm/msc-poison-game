@@ -29,7 +29,9 @@ Remove one with `delete from public.admins where user_id = (select id from auth.
    ```sql
    -- 1. stress-bot accounts
    delete from auth.users where id in (select auth_uid from public.players where full_name like 'Stress Bot %');
-   -- 2. every ended test game (cascades rounds, secrets, players, answers)
+   -- 2. every ended test game (cascades rounds, secrets, players, answers).
+   --    This also empties "Past games and reports". Run it ONLY before the real game is created,
+   --    never after the event: it would delete the real game's history and winners.
    delete from public.games where phase = 'ended';
    -- 3. leftover anonymous test accounts (ONLY before the lobby opens: real players are anonymous too)
    delete from auth.users where is_anonymous;
@@ -76,3 +78,10 @@ About 15 rounds fit the one-hour game (2 to 3 minutes each with the reveal). Kee
 ## Live rules to announce
 
 One answer per round, typed in the site. No answer before the timer = eliminated. Troll answers get eliminated by officers. Lag issues: message the host in Teams chat; officers can revive.
+
+## After the event: history and reports
+
+- In `/admin`, open **Past games and reports** (bottom of the panel) and click the game. The report shows the winners, players left after each round, every round (poison, top answers, who went out) and every player's result.
+- Click **Export full report (CSV)** and keep the file: one row per player with their result and every answer.
+- Never run the cleanup SQL above after the event; it deletes ended games and their reports.
+- The privacy notice promises to delete all game data within 30 days after the event. Do that (or follow whatever retention the notice says at the time) once the reports are exported.
