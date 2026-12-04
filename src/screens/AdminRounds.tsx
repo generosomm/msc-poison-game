@@ -1,0 +1,484 @@
+import { useMemo, useState } from 'react'
+import { ConfirmButton } from '../components/ConfirmButton'
+import { formatCountdown, useServerNow } from '../lib/clock'
+import { useAnswers } from '../lib/live'
+import { parseRounds } from '../lib/rounds'
+import type { Answer, Game, Player, RoundWithSecret } from '../lib/types'
+import { useAction } from '../lib/useAction'
+
+const SECONDS = [10, 15, 20, 30, 45, 60, 90, 120]
+const GRACE_MS = 2000 // same grace the server gives late answers
+
+/** Officer round controls: run the current round, start the next one, load more. */
+export function RoundsPanel({
+  game,
+  players,
+  rounds,
+  reload,
+}: {
+  game: Game
+  players: Player[]
+  rounds: RoundWithSecret[]
+  reload: () => void
+}) {
+  const current = rounds.find((r) => r.id === game.current_round_id) ?? null
+  const running = current && (current.status === 'open' || current.status === 'closed') ? current : null
+  const nextDraft = rounds.find((r) => r.status === 'draft') ?? null
+
+  return (
+    <>
+      {running ? (
+        <RunningRound round={running} players={players} onChange={reload} />
+      ) : (
+        <>
+          {current?.status === 'revealed' && <RevealedRound round={current} players={players} onChange={reload} />}
+          <NextRound round={nextDraft} hasRounds={rounds.length > 0} onChange={reload} />
+        </>
+      )}
+      <RoundList rounds={rounds} currentId={game.current_round_id} onChange={reload} />
+      <AddRounds gameId={game.id} onChange={reload} />
+    </>
+  )
+}
+
+function poisonLabel(r: RoundWithSecret) {
+  const s = r.round_secrets
+  if (!s) return '(hidden)'
+  return s.poison
+}
+
+function NextRound({
+  round,
+  hasRounds,
+  onChange,
+}: {
+  round: RoundWithSecret | null
+  hasRounds: boolean
+  onChange: () => void
+}) {
+  const { busy, error, run } = useAction()
+  const [seconds, setSeconds] = useState(20)
+  if (!round) {
+    return (
+      <fieldset className="group">
+        <legend>Next round</legend>
+        <p className="empty">
+          {hasRounds ? 'All rounds are done. Add more below, or end the game.' : 'No rounds yet. Paste them below.'}
+        </p>
+      </fieldset>
+    )
+  }
+  async function start() {
+    if (await run('start_round', { p_round_id: round!.id, p_seconds: seconds })) onChange()
+  }
+  return (
+    <fieldset className="group next-round">
+      <legend>Next round</legend>
+      <p className="round-title">
+        Round {round.number} · <span className={`mode mode-${round.mode}`}>{round.mode === 'cam' ? 'Cam' : 'Text'}</span>{' '}
+        · <strong>{round.category}</strong>
+      </p>
+      <p className="secret">
+        Poison: <strong>{poisonLabel(round)}</strong>
+      </p>
+      <div className="row">
+        <label htmlFor="round-seconds">Timer</label>
+        <select id="round-seconds" value={seconds} onChange={(e) => setSeconds(Number(e.target.value))}>
+          {SECONDS.map((s) => (
+            <option key={s} value={s}>
+              {s} seconds
+            </option>
+          ))}
+        </select>
+        <button type="button" className="primary" disabled={busy} onClick={start}>
+          {busy ? 'Starting…' : `Start round ${round.number}`}
+        </button>
+      </div>
+      <p className="hint">Starting locks the lobby. Players see the category and the timer right away.</p>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </fieldset>
+  )
+}
+
+function RunningRound({
+  round,
+  players,
+  onChange,
+}: {
+  round: RoundWithSecret
+  players: Player[]
+  onChange: () => void
+}) {
+  const now = useServerNow(250)
+  const { busy, error, run } = useAction()
+  const { answers, reload: reloadAnswers } = useAnswers(round.mode === 'text' ? round.id : null, true)
+  const endsAt = round.ends_at ? Date.parse(round.ends_at) : now
+  const remaining = endsAt - now
+  const timerDone = round.status === 'closed' || remaining <= 0
+  const canReveal = round.status === 'closed' || now >= endsAt + GRACE_MS
+  const alive = players.filter((p) => p.status === 'alive').length
+
+  async function closeEarly() {
+    if (await run('close_round', { p_round_id: round.id })) onChange()
+  }
+  async function reveal() {
+    if (await run('reveal_round', { p_round_id: round.id })) onChange()
+  }
+
+  return (
+    <fieldset className="group running-round">
+      <legend>
+        Round {round.number} is {timerDone ? 'waiting for the reveal' : 'running'}
+      </legend>
+      <p className="round-title">
+        <span className={`mode mode-${round.mode}`}>{round.mode === 'cam' ? 'Cam' : 'Text'}</span> ·{' '}
+        <strong>{round.category}</strong>
+      </p>
+      <p className="secret">
+        Poison: <strong>{poisonLabel(round)}</strong>
+        {round.round_secrets && round.round_secrets.poison_keys.length > 1 && (
+          <span className="hint"> (also matches {round.round_secrets.poison_keys.length - 1} other spelling(s))</span>
+        )}
+      </p>
+      <dl className="stats">
+        <div>
+          <dt>Time left</dt>
+          <dd className={`tabular big-timer${!timerDone && remaining < 5000 ? ' urgent' : ''}`}>
+            {timerDone ? "Time's up" : formatCountdown(remaining)}
+          </dd>
+        </div>
+        {round.mode === 'text' && (
+          <div>
+            <dt>Answered</dt>
+            <dd className="tabular">
+              {answers.length} / {alive}
+            </dd>
+          </div>
+        )}
+      </dl>
+      {round.mode === 'cam' && (
+        <p className="hint">
+          Players show their answer on camera. Reveal when the timer ends, then mark everyone showing the poison as
+          Out in the player list.
+        </p>
+      )}
+      <div className="row">
+        {!timerDone && (
+          <button type="button" disabled={busy} onClick={closeEarly}>
+            Close answers early
+          </button>
+        )}
+        <button type="button" className="primary" disabled={busy || !canReveal} onClick={reveal}>
+          {busy ? 'Revealing…' : canReveal ? 'Reveal the poison' : 'Reveal (after the timer)'}
+        </button>
+      </div>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {round.mode === 'text' && (
+        <AnswerReview round={round} answers={answers} players={players} onChange={reloadAnswers} />
+      )}
+    </fieldset>
+  )
+}
+
+type Group = { normalized: string; sample: string; count: number; flag: 'poison' | 'check' | null }
+
+function groupAnswers(answers: Answer[], keys: string[]): Group[] {
+  const byKey = new Map<string, Answer[]>()
+  for (const a of answers) byKey.set(a.normalized, [...(byKey.get(a.normalized) ?? []), a])
+  const groups: Group[] = []
+  for (const [normalized, list] of byKey) {
+    const raws = new Map<string, number>()
+    for (const a of list) raws.set(a.raw, (raws.get(a.raw) ?? 0) + 1)
+    const sample = [...raws.entries()].sort((x, y) => y[1] - x[1])[0][0]
+    const padded = ` ${normalized} `
+    const flag = keys.includes(normalized)
+      ? 'poison'
+      : keys.some((k) => padded.includes(` ${k} `) || ` ${k} `.includes(padded))
+        ? 'check'
+        : null
+    groups.push({ normalized, sample, count: list.length, flag })
+  }
+  return groups.sort((a, b) => b.count - a.count || a.normalized.localeCompare(b.normalized))
+}
+
+function AnswerReview({
+  round,
+  answers,
+  players,
+  onChange,
+}: {
+  round: RoundWithSecret
+  answers: Answer[]
+  players: Player[]
+  onChange: () => void
+}) {
+  const { busy, error, run } = useAction()
+  const groups = useMemo(() => groupAnswers(answers, round.round_secrets?.poison_keys ?? []), [answers, round])
+  const outIds = useMemo(() => new Set(players.filter((p) => p.status === 'eliminated').map((p) => p.id)), [players])
+  const isOut = (g: Group) => answers.filter((a) => a.normalized === g.normalized).every((a) => outIds.has(a.player_id))
+  const poisonCount = groups.filter((g) => g.flag === 'poison').reduce((n, g) => n + g.count, 0)
+
+  async function eliminateGroup(g: Group) {
+    if ((await run('eliminate_answer_group', { p_round_id: round.id, p_normalized: g.normalized })) !== undefined) onChange()
+  }
+
+  return (
+    <div className="answer-review">
+      <p>
+        <strong>Answers</strong> ({groups.length} different, updates every 2 s).{' '}
+        {poisonCount > 0 && (
+          <span className="status out">
+            {poisonCount} will be out on reveal
+          </span>
+        )}
+      </p>
+      <p className="hint">
+        "Poison" groups are eliminated by the reveal. "Check" means the answer contains the poison word but is not an
+        exact match: eliminate it by hand if it should count. Use "Out: troll" for joke or rude answers.
+      </p>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="listview">
+        {groups.length === 0 ? (
+          <p className="empty">No answers yet.</p>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Answer</th>
+                <th scope="col">Count</th>
+                <th scope="col">
+                  <span className="visually-hidden">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {groups.map((g) => (
+                <tr key={g.normalized} className={g.flag ? `flag-${g.flag}` : undefined}>
+                  <td>
+                    {g.sample}
+                    {g.flag === 'poison' && <span className="status out">Poison</span>}
+                    {g.flag === 'check' && <span className="status waiting">Check</span>}
+                  </td>
+                  <td className="tabular">{g.count}</td>
+                  <td>
+                    {g.flag !== 'poison' && isOut(g) ? (
+                      <span className="status out">Out</span>
+                    ) : g.flag !== 'poison' && (
+                      <ConfirmButton
+                        className="small"
+                        disabled={busy}
+                        confirmLabel={`Eliminate ${g.count}?`}
+                        onConfirm={() => eliminateGroup(g)}
+                      >
+                        {g.flag === 'check' ? 'Out: counts as poison' : 'Out: troll'}
+                      </ConfirmButton>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function RevealedRound({
+  round,
+  players,
+  onChange,
+}: {
+  round: RoundWithSecret
+  players: Player[]
+  onChange: () => void
+}) {
+  const { busy, error, run } = useAction()
+  const out = players.filter((p) => p.eliminated_round_id === round.id).length
+  const alive = players.filter((p) => p.status === 'alive').length
+
+  async function undo() {
+    if ((await run('undo_round', { p_round_id: round.id })) !== undefined) onChange()
+  }
+
+  return (
+    <fieldset className="group">
+      <legend>Round {round.number} revealed</legend>
+      <p>
+        The poison was <strong>{round.revealed_answer}</strong>. Out this round:{' '}
+        <strong className="tabular">{out}</strong>. Still alive: <strong className="tabular">{alive}</strong>.
+      </p>
+      {round.mode === 'cam' && (
+        <p className="hint">Mark everyone who showed the poison as Out in the player list below.</p>
+      )}
+      {alive === 0 && players.length > 0 && (
+        <p className="error" role="alert">
+          Everyone is out. Undo this round to bring them all back, then play another round.
+        </p>
+      )}
+      <div className="row">
+        <ConfirmButton
+          disabled={busy}
+          confirmLabel={`Revive all ${out}?`}
+          onConfirm={undo}
+        >
+          Undo round {round.number}
+        </ConfirmButton>
+      </div>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </fieldset>
+  )
+}
+
+const STATUS_LABEL = { draft: 'Not started', open: 'Running', closed: 'Time up', revealed: 'Revealed' } as const
+
+function RoundList({
+  rounds,
+  currentId,
+  onChange,
+}: {
+  rounds: RoundWithSecret[]
+  currentId: string | null
+  onChange: () => void
+}) {
+  const { busy, error, run } = useAction()
+  if (rounds.length === 0) return null
+  async function remove(id: string) {
+    if (await run('delete_round', { p_round_id: id })) onChange()
+  }
+  return (
+    <fieldset className="group">
+      <legend>
+        All rounds (<span className="tabular">{rounds.length}</span>)
+      </legend>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="listview">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">Mode</th>
+              <th scope="col">Category</th>
+              <th scope="col">Poison</th>
+              <th scope="col">Status</th>
+              <th scope="col">
+                <span className="visually-hidden">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rounds.map((r) => (
+              <tr key={r.id} className={r.id === currentId ? 'current' : undefined}>
+                <td className="tabular">{r.number}</td>
+                <td>{r.mode === 'cam' ? 'Cam' : 'Text'}</td>
+                <td>{r.category}</td>
+                <td>
+                  {poisonLabel(r)}
+                  {r.round_secrets && r.round_secrets.poison_keys.length > 1 && (
+                    <span className="hint"> +{r.round_secrets.poison_keys.length - 1}</span>
+                  )}
+                </td>
+                <td>{STATUS_LABEL[r.status]}</td>
+                <td>
+                  {r.status === 'draft' && (
+                    <ConfirmButton className="small" disabled={busy} confirmLabel="Delete?" onConfirm={() => remove(r.id)}>
+                      Delete
+                    </ConfirmButton>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </fieldset>
+  )
+}
+
+function AddRounds({ gameId, onChange }: { gameId: string; onChange: () => void }) {
+  const { busy, error, setError, run } = useAction()
+  const [text, setText] = useState('')
+  const [progress, setProgress] = useState<string | null>(null)
+  const parsed = useMemo(() => parseRounds(text), [text])
+
+  async function add() {
+    setError(null)
+    let done = 0
+    for (const r of parsed.rounds) {
+      setProgress(`Adding ${done + 1} of ${parsed.rounds.length}…`)
+      const ok = await run('create_round', {
+        p_game_id: gameId,
+        p_mode: r.mode,
+        p_category: r.category,
+        p_poison: r.poison,
+        p_aliases: r.aliases,
+      })
+      if (!ok) break
+      done++
+    }
+    setProgress(done ? `Added ${done} round${done === 1 ? '' : 's'}.` : null)
+    if (done === parsed.rounds.length) setText('')
+    onChange()
+  }
+
+  return (
+    <fieldset className="group">
+      <legend>Add rounds</legend>
+      <label htmlFor="round-paste">
+        One round per line: <code>text | category | poison | other spellings; separated; by semicolons</code>. Use{' '}
+        <code>cam</code> instead of <code>text</code> for a camera round. You can paste straight from a sheet.
+      </label>
+      <textarea
+        id="round-paste"
+        rows={5}
+        spellCheck={false}
+        placeholder={'text | NU-L Office | SDAO | student development and activities office\ncam | Musical instrument | Guitar'}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      {parsed.errors.length > 0 && (
+        <ul className="error">
+          {parsed.errors.map((e) => (
+            <li key={e}>{e}</li>
+          ))}
+        </ul>
+      )}
+      <div className="row">
+        <button
+          type="button"
+          className="primary"
+          disabled={busy || parsed.rounds.length === 0 || parsed.errors.length > 0}
+          onClick={add}
+        >
+          {parsed.rounds.length ? `Add ${parsed.rounds.length} round${parsed.rounds.length === 1 ? '' : 's'}` : 'Add rounds'}
+        </button>
+        {progress && <span role="status">{progress}</span>}
+      </div>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </fieldset>
+  )
+}

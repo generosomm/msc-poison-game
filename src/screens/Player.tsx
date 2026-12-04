@@ -3,17 +3,17 @@ import { XpWindow } from '../components/XpWindow'
 import { PrivacyNotice } from '../content/PrivacyNotice'
 import { formatCountdown, useServerNow } from '../lib/clock'
 import { friendlyError } from '../lib/errors'
-import { useGameStats, useLatestGame, useOwnPlayer } from '../lib/live'
+import { useCurrentRound, useGameStats, useLatestGame, useOwnAnswer, useOwnPlayer } from '../lib/live'
 import { useSession } from '../lib/session'
 import { supabase } from '../lib/supabase'
-import type { Game, Player as PlayerRow } from '../lib/types'
+import type { Game, Player as PlayerRow, Round } from '../lib/types'
 
 export function Player() {
   const { session, ready } = useSession()
   const { game, loading: gameLoading, failed } = useLatestGame()
   const uid = session?.user.is_anonymous ? session.user.id : null
-  const activeGameId = game && game.phase !== 'ended' ? game.id : null
-  const { player, loading: playerLoading, setPlayer } = useOwnPlayer(activeGameId, uid, game?.updated_at ?? null)
+  // The latest game even once ended, so winners still see their result.
+  const { player, loading: playerLoading, setPlayer } = useOwnPlayer(game?.id ?? null, uid, game?.updated_at ?? null)
   // Signing in mid-join changes the session; keep the form up instead of a loading flash.
   const [joining, setJoining] = useState(false)
 
@@ -51,7 +51,9 @@ export function Player() {
     )
   }
 
-  if (!game || !activeGameId) {
+  if (game?.phase === 'ended' && player) return <GameOver game={game} player={player} />
+
+  if (!game || game.phase === 'ended') {
     return (
       <XpWindow title="MSC Poison Game">
         <p>
@@ -167,16 +169,19 @@ function JoinForm({
 function Joined({ game, player }: { game: Game; player: PlayerRow }) {
   const { remainingMs } = useLobbyState(game)
   const stats = useGameStats(game.id, false)
+  const round = useCurrentRound(game.phase === 'playing' ? game : null)
 
-  if (player.status === 'eliminated') {
-    return (
-      <XpWindow title="Critical Error" tone="error">
-        <p>
-          <strong>{player.full_name}.exe</strong> has encountered a problem and needs to close.
-        </p>
-        <p>You have been eliminated. Stay in the call and cheer for the survivors!</p>
-      </XpWindow>
-    )
+  if (player.status === 'eliminated') return <Eliminated player={player} round={round} />
+
+  if (game.phase === 'playing') {
+    if (!round) {
+      return (
+        <XpWindow title="MSC Poison Game">
+          <p role="status">Loading the round…</p>
+        </XpWindow>
+      )
+    }
+    return <RoundScreen game={game} player={player} round={round} alive={stats?.alive_count ?? null} />
   }
 
   return (
@@ -184,37 +189,235 @@ function Joined({ game, player }: { game: Game; player: PlayerRow }) {
       <p>
         <strong>{player.full_name}</strong>, you&apos;re in!
       </p>
-      {game.phase === 'lobby' ? (
-        <p>
-          Waiting for the host to start.
-          {stats && (
-            <>
-              {' '}
-              <span className="tabular">{stats.player_count}</span>{' '}
-              {stats.player_count === 1 ? 'player has' : 'players have'} joined.
-            </>
-          )}
-          {remainingMs !== null && (
-            <>
-              {' '}
-              Joining closes in <span className="tabular">{formatCountdown(remainingMs)}</span>.
-            </>
-          )}
-        </p>
-      ) : (
-        <p>
-          The game is on.
-          {stats && (
-            <>
-              {' '}
-              <span className="tabular">{stats.alive_count}</span> of{' '}
-              <span className="tabular">{stats.player_count}</span> players still alive.
-            </>
-          )}{' '}
-          Rounds appear here.
+      <p>
+        Waiting for the host to start.
+        {stats && (
+          <>
+            {' '}
+            <span className="tabular">{stats.player_count}</span>{' '}
+            {stats.player_count === 1 ? 'player has' : 'players have'} joined.
+          </>
+        )}
+        {remainingMs !== null && (
+          <>
+            {' '}
+            Joining closes in <span className="tabular">{formatCountdown(remainingMs)}</span>.
+          </>
+        )}
+      </p>
+      <HowToPlay />
+      <p className="hint">Keep this page open. If you switch apps, it catches up when you come back.</p>
+    </XpWindow>
+  )
+}
+
+function HowToPlay() {
+  return (
+    <details className="how-to">
+      <summary>How to play</summary>
+      <ol>
+        <li>Each round shows a category, like "Fruit". Type one answer before the timer ends.</li>
+        <li>One answer is the secret poison. If yours matches it, you are out.</li>
+        <li>No answer in time also means you are out.</li>
+        <li>In camera rounds, show your answer on camera instead. Officers check the call.</li>
+        <li>The last players standing win.</li>
+      </ol>
+    </details>
+  )
+}
+
+const OUT_REASON: Record<NonNullable<PlayerRow['eliminated_reason']>, string> = {
+  poison: 'Your answer matched the poison.',
+  no_answer: 'No answer arrived before the timer ended.',
+  invalid: 'An officer ruled your answer out.',
+  cam: 'An officer saw the poison on your camera.',
+  manual: 'An officer took you out of the game.',
+}
+
+function Eliminated({ player, round }: { player: PlayerRow; round: Round | null }) {
+  const thisRound = round && round.id === player.eliminated_round_id ? round : null
+  return (
+    <XpWindow title="Critical Error" tone="error">
+      <div className="error-dialog">
+        <span className="error-icon" aria-hidden="true">
+          ✕
+        </span>
+        <div>
+          <p>
+            <strong>{player.full_name}.exe</strong> has encountered a problem and needs to close.
+          </p>
+          <p>
+            {player.eliminated_reason ? OUT_REASON[player.eliminated_reason] : 'You have been eliminated.'}
+            {thisRound?.revealed_answer && (
+              <>
+                {' '}
+                The poison was <strong>{thisRound.revealed_answer}</strong>.
+              </>
+            )}
+          </p>
+        </div>
+      </div>
+      <p>Stay in the call and cheer for the survivors! If this looks wrong, message an officer in the Teams chat.</p>
+      {round && round.status !== 'revealed' && (
+        <p className="hint">
+          Now playing: round {round.number}, {round.category}.
         </p>
       )}
-      <p className="hint">Keep this page open. If you switch apps, it catches up when you come back.</p>
+    </XpWindow>
+  )
+}
+
+function RoundScreen({
+  game,
+  player,
+  round,
+  alive,
+}: {
+  game: Game
+  player: PlayerRow
+  round: Round
+  alive: number | null
+}) {
+  const now = useServerNow(250)
+  const { answer, loaded, reload } = useOwnAnswer(round.id, player.id, game.updated_at)
+  const endsAt = round.ends_at ? Date.parse(round.ends_at) : now
+  const remaining = endsAt - now
+  const timeUp = round.status !== 'open' || remaining <= 0
+  const title = `Round ${round.number}: ${round.category}`
+
+  if (round.status === 'revealed') {
+    return (
+      <XpWindow title={`Round ${round.number} complete`}>
+        <div className="result-safe">
+          <span className="safe-icon" aria-hidden="true">
+            ✓
+          </span>
+          <div>
+            <p className="big-line">You survived!</p>
+            <p>
+              The poison was <strong>{round.revealed_answer}</strong>.
+              {alive !== null && (
+                <>
+                  {' '}
+                  <span className="tabular">{alive}</span> {alive === 1 ? 'player is' : 'players are'} still in.
+                </>
+              )}
+            </p>
+          </div>
+        </div>
+        <p className="hint">Get ready for the next round.</p>
+      </XpWindow>
+    )
+  }
+
+  return (
+    <XpWindow title={title}>
+      <p className="category-line">
+        {round.mode === 'cam' ? 'Show on camera:' : 'Category:'} <strong>{round.category}</strong>
+      </p>
+      <p className={`countdown tabular${!timeUp && remaining < 5000 ? ' urgent' : ''}`} aria-live="off">
+        {timeUp ? "Time's up!" : formatCountdown(remaining)}
+      </p>
+      {round.mode === 'cam' ? (
+        <p>
+          {timeUp
+            ? 'Keep your answer on camera. The host reveals the poison next.'
+            : 'Hold your answer up to your camera now. Officers are watching the call.'}
+        </p>
+      ) : answer ? (
+        <p className="locked-in">
+          Locked in: <strong>{answer.raw}</strong>. {timeUp ? 'Waiting for the reveal…' : 'Wait for the timer.'}
+        </p>
+      ) : timeUp ? (
+        <p className="error">No answer was sent this round. Waiting for the reveal…</p>
+      ) : loaded ? (
+        <AnswerForm roundId={round.id} onSent={reload} />
+      ) : (
+        <p role="status">Checking your answer…</p>
+      )}
+    </XpWindow>
+  )
+}
+
+function AnswerForm({ roundId, onSent }: { roundId: string; onSent: () => void }) {
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    setError(null)
+    const { error: rpcError } = await supabase.rpc('submit_answer', { p_round_id: roundId, p_answer: text })
+    setBusy(false)
+    if (rpcError) {
+      setError(friendlyError(rpcError))
+      if (rpcError.message.includes('already_submitted')) onSent()
+      return
+    }
+    onSent()
+  }
+
+  return (
+    <form className="form answer-form" onSubmit={onSubmit}>
+      <label htmlFor="answer">Your answer (one try only)</label>
+      <input
+        id="answer"
+        autoComplete="off"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        enterKeyHint="send"
+        maxLength={60}
+        required
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="actions">
+        <button type="submit" className="primary" disabled={busy || !/[\p{L}\p{N}]/u.test(text)}>
+          {busy ? 'Sending…' : 'Lock in answer'}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function GameOver({ game, player }: { game: Game; player: PlayerRow }) {
+  const stats = useGameStats(game.id, false)
+  if (player.status === 'alive') {
+    return (
+      <XpWindow title="Congratulations!">
+        <div className="result-safe">
+          <span className="safe-icon" aria-hidden="true">
+            ★
+          </span>
+          <div>
+            <p className="big-line">You won!</p>
+            <p>
+              <strong>{player.full_name}</strong> survived every round of {game.title}
+              {stats && stats.alive_count > 1 && (
+                <>
+                  , together with <span className="tabular">{stats.alive_count - 1}</span> other
+                  {stats.alive_count - 1 === 1 ? ' winner' : ' winners'}
+                </>
+              )}
+              .
+            </p>
+          </div>
+        </div>
+        <p className="hint">Stay in the call for the host's announcement.</p>
+      </XpWindow>
+    )
+  }
+  return (
+    <XpWindow title="Shutting down">
+      <p className="big-line">Game over</p>
+      <p>Thanks for playing {game.title}, {player.full_name}! See you at the next MSC event.</p>
     </XpWindow>
   )
 }

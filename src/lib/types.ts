@@ -28,3 +28,36 @@ export type Player = {
   eliminated_round_id: string | null
   joined_at: string
 }
+
+export type Round = {
+  id: string
+  game_id: string
+  number: number
+  mode: 'text' | 'cam'
+  category: string
+  status: 'draft' | 'open' | 'closed' | 'revealed'
+  started_at: string | null
+  ends_at: string | null
+  revealed_answer: string | null
+}
+
+/** Officer view of a round: the round plus its secret (RLS: officers only). */
+export type RoundWithSecret = Round & {
+  round_secrets: { poison: string; poison_keys: string[] } | null
+}
+
+export type Answer = {
+  round_id: string
+  player_id: string
+  raw: string
+  normalized: string
+  submitted_at: string
+}
+
+/** round_results(): what /host may show. Groups stay empty until the reveal. */
+export type RoundResults = {
+  status: Round['status']
+  answered: number
+  eliminated: number
+  groups: { answer: string; count: number; poison: boolean }[]
+}

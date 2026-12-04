@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { supabase } from './supabase'
-import type { Game, GameStats, Player } from './types'
+import type { Answer, Game, GameStats, Player, Round, RoundResults, RoundWithSecret } from './types'
 
 /**
  * Re-runs `load` on start, on any realtime change matched by `filter`,
@@ -156,4 +156,87 @@ export function useOwnPlayer(gameId: string | null, uid: string | null, nudge: s
     loading: key !== null && loaded !== key,
     setPlayer,
   }
+}
+
+/** The game's current round (players: non-draft only by RLS). Re-read on every games change. */
+export function useCurrentRound(game: Game | null) {
+  const roundId = game?.current_round_id ?? null
+  const [round, setRound] = useState<Round | null>(null)
+  const load = useCallback(async () => {
+    if (!roundId) return
+    const { data, error } = await supabase.from('rounds').select('*').eq('id', roundId).maybeSingle<Round>()
+    if (!error) setRound(data)
+  }, [roundId])
+  useLiveQuery(roundId, load, null, undefined, game?.updated_at ?? null)
+  return roundId && round?.id === roundId ? round : null
+}
+
+/** The signed-in player's own answer for a round (RLS: own rows only). */
+export function useOwnAnswer(roundId: string | null, playerId: string | null, nudge: string | null) {
+  const key = roundId && playerId ? `${roundId}:${playerId}` : null
+  const [state, setState] = useState<{ key: string; answer: Answer | null } | null>(null)
+  const load = useCallback(async () => {
+    if (!roundId || !playerId) return
+    const { data, error } = await supabase
+      .from('answers')
+      .select('*')
+      .eq('round_id', roundId)
+      .eq('player_id', playerId)
+      .maybeSingle<Answer>()
+    if (!error) setState({ key: `${roundId}:${playerId}`, answer: data })
+  }, [roundId, playerId])
+  useLiveQuery(key, load, null, undefined, nudge)
+  return {
+    answer: key && state?.key === key ? state.answer : null,
+    loaded: key !== null && state?.key === key,
+    reload: load,
+  }
+}
+
+/** Officer: every round of a game with its poison. Polls; rounds are not published. */
+export function useRounds(gameId: string | null, nudge: string | null) {
+  const [rounds, setRounds] = useState<RoundWithSecret[]>([])
+  const load = useCallback(async () => {
+    if (!gameId) return
+    const { data, error } = await supabase
+      .from('rounds')
+      .select('*, round_secrets(poison, poison_keys)')
+      .eq('game_id', gameId)
+      .order('number', { ascending: true })
+    if (!error && data) {
+      setRounds(
+        (data as (Round & { round_secrets: RoundWithSecret['round_secrets'] | RoundWithSecret['round_secrets'][] })[]).map(
+          (r) => ({ ...r, round_secrets: Array.isArray(r.round_secrets) ? (r.round_secrets[0] ?? null) : r.round_secrets }),
+        ),
+      )
+    }
+  }, [gameId])
+  useLiveQuery(gameId ? `rounds:${gameId}` : null, load, null, 5000, nudge)
+  return { rounds: gameId ? rounds : [], reload: load }
+}
+
+/** Officer: all answers of a round, polled every 2 s while `active`. */
+export function useAnswers(roundId: string | null, active: boolean) {
+  const [state, setState] = useState<{ roundId: string; answers: Answer[] } | null>(null)
+  const load = useCallback(async () => {
+    if (!roundId) return
+    const { data, error } = await supabase.from('answers').select('*').eq('round_id', roundId)
+    if (!error && data) setState({ roundId, answers: data as Answer[] })
+  }, [roundId])
+  useLiveQuery(roundId ? `answers:${roundId}:${active}` : null, load, null, active ? 2000 : undefined)
+  return { answers: roundId && state?.roundId === roundId ? state.answers : [], reload: load }
+}
+
+/** Host: round_results(), polled every 2.5 s while the round runs, re-read on games changes. */
+export function useRoundResults(round: Round | null, nudge: string | null) {
+  const roundId = round?.id ?? null
+  const active = round?.status === 'open' || round?.status === 'closed'
+  const [state, setState] = useState<{ roundId: string; results: RoundResults } | null>(null)
+  const load = useCallback(async () => {
+    if (!roundId) return
+    const { data, error } = await supabase.rpc('round_results', { p_round_id: roundId })
+    if (!error && data) setState({ roundId, results: data as RoundResults })
+  }, [roundId])
+  useLiveQuery(roundId ? `results:${roundId}:${active}` : null, load, null, active ? 2500 : undefined, nudge)
+  return roundId && state?.roundId === roundId ? state.results : null
 }

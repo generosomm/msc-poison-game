@@ -2,7 +2,8 @@ import QRCode from 'qrcode'
 import { useEffect, useState } from 'react'
 import { XpWindow } from '../components/XpWindow'
 import { formatCountdown, useServerNow } from '../lib/clock'
-import { useLatestGame, useRoster } from '../lib/live'
+import { useCurrentRound, useLatestGame, useRoster, useRoundResults } from '../lib/live'
+import type { Game, Player, Round } from '../lib/types'
 import { useOfficer, useSession } from '../lib/session'
 
 // Screen-shared in Teams. Never query round_secrets here: the host is an
@@ -44,7 +45,8 @@ function useQrDataUrl(text: string) {
 function HostStage() {
   const { game, loading } = useLatestGame()
   const active = game && game.phase !== 'ended' ? game : null
-  const { players } = useRoster(active?.id ?? null)
+  const { players } = useRoster(game?.id ?? null)
+  const round = useCurrentRound(active?.phase === 'playing' ? active : null)
   const now = useServerNow()
   const qr = useQrDataUrl(joinUrl)
 
@@ -56,10 +58,22 @@ function HostStage() {
     )
   }
 
+  if (game?.phase === 'ended') return <HostWinners game={game} players={players} />
+
   if (!active) {
     return (
       <XpWindow title="MSC Poison Game" wide>
-        <p className="host-big">{game?.phase === 'ended' ? 'Thanks for playing!' : 'Starting soon'}</p>
+        <p className="host-big">Starting soon</p>
+      </XpWindow>
+    )
+  }
+
+  if (active.phase === 'playing') {
+    return round ? (
+      <HostRound game={active} round={round} players={players} />
+    ) : (
+      <XpWindow title={active.title} wide>
+        <p className="host-big">Loading the round…</p>
       </XpWindow>
     )
   }
@@ -95,6 +109,95 @@ function HostStage() {
             <li key={p.id}>{p.full_name}</li>
           ))}
         </ul>
+      </div>
+    </XpWindow>
+  )
+}
+
+function HostRound({ game, round, players }: { game: Game; round: Round; players: Player[] }) {
+  const now = useServerNow(250)
+  const results = useRoundResults(round, game.updated_at)
+  const alive = players.filter((p) => p.status === 'alive').length
+  const endsAt = round.ends_at ? Date.parse(round.ends_at) : now
+  const remaining = endsAt - now
+  const timeUp = round.status !== 'open' || remaining <= 0
+  const revealed = round.status === 'revealed'
+  const maxCount = Math.max(1, ...(results?.groups.map((g) => g.count) ?? [1]))
+
+  return (
+    <XpWindow title={`${game.title}: Round ${round.number}`} wide>
+      <div className="host-round">
+        <p className="host-label">
+          Round {round.number} · {round.mode === 'cam' ? 'Show it on camera' : 'Type your answer on your phone'}
+        </p>
+        <p className="host-category">{round.category}</p>
+        {revealed ? (
+          <div className="host-reveal">
+            <p className="host-label">The poison was</p>
+            <p className="host-poison">{round.revealed_answer}</p>
+            <p className="host-count">
+              {round.mode === 'text' && results && (
+                <>
+                  <span className="tabular">{results.eliminated}</span> out this round ·{' '}
+                </>
+              )}
+              <span className="tabular">{alive}</span> still alive
+            </p>
+            {round.mode === 'text' && results && results.groups.length > 0 && (
+              <ul className="answer-bars" aria-label="Most common answers">
+                {results.groups.map((g) => (
+                  <li key={g.answer} className={g.poison ? 'poison' : undefined}>
+                    <span className="bar-label">{g.answer}</span>
+                    <span className="bar" style={{ width: `${(g.count / maxCount) * 100}%` }} />
+                    <span className="bar-count tabular">{g.count}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ) : (
+          <>
+            <p className={`host-timer tabular${!timeUp && remaining < 5000 ? ' urgent' : ''}`}>
+              {timeUp ? "Time's up!" : formatCountdown(remaining)}
+            </p>
+            <p className="host-count">
+              {round.mode === 'text' && results ? (
+                <>
+                  <span className="tabular">{results.answered}</span> of <span className="tabular">{alive}</span>{' '}
+                  answered
+                </>
+              ) : (
+                <>
+                  <span className="tabular">{alive}</span> {alive === 1 ? 'player' : 'players'} still alive
+                </>
+              )}
+              {timeUp && ' · revealing soon…'}
+            </p>
+          </>
+        )}
+      </div>
+    </XpWindow>
+  )
+}
+
+function HostWinners({ game, players }: { game: Game; players: Player[] }) {
+  const winners = players.filter((p) => p.status === 'alive')
+  return (
+    <XpWindow title={`${game.title}: Results`} wide>
+      <div className="host-round">
+        {winners.length > 0 ? (
+          <>
+            <p className="host-label">{winners.length === 1 ? 'Our winner' : `Our ${winners.length} winners`}</p>
+            <ul className="name-chips winners" aria-label="Winners">
+              {winners.map((p) => (
+                <li key={p.id}>{p.full_name}</li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p className="host-big">No survivors this time!</p>
+        )}
+        <p className="host-count">Thanks for playing the MSC Poison Game!</p>
       </div>
     </XpWindow>
   )

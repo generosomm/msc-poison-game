@@ -2,11 +2,13 @@ import { type FormEvent, useState } from 'react'
 import { XpWindow } from '../components/XpWindow'
 import { formatCountdown, serverNow, useServerNow } from '../lib/clock'
 import { downloadRosterCsv } from '../lib/csv'
-import { friendlyError } from '../lib/errors'
-import { useLatestGame, useRoster } from '../lib/live'
+import { useAction } from '../lib/useAction'
+import { ConfirmButton } from '../components/ConfirmButton'
+import { useLatestGame, useRoster, useRounds } from '../lib/live'
 import { useOfficer, useSession } from '../lib/session'
 import { supabase } from '../lib/supabase'
 import type { Game, Player } from '../lib/types'
+import { RoundsPanel } from './AdminRounds'
 
 export function Admin() {
   const { session, ready } = useSession()
@@ -46,21 +48,6 @@ function SignOut() {
       Sign out
     </button>
   )
-}
-
-/** Runs an officer RPC and reports a friendly error. */
-function useAction() {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  async function run(fn: string, args: Record<string, unknown> = {}) {
-    setBusy(true)
-    setError(null)
-    const { error: rpcError } = await supabase.rpc(fn, args)
-    setBusy(false)
-    if (rpcError) setError(friendlyError(rpcError))
-    return !rpcError
-  }
-  return { busy, error, run }
 }
 
 function ControlPanel({ email }: { email: string }) {
@@ -104,6 +91,7 @@ function NewGame({ lastGame, onCreated }: { lastGame: Game | null; onCreated: ()
     <fieldset className="group">
       <legend>Start a game</legend>
       <p>{lastGame ? `"${lastGame.title}" has ended.` : 'No game has been created yet.'} Create one to open its lobby.</p>
+      {lastGame && <LastWinners game={lastGame} />}
       <form className="row" onSubmit={onSubmit}>
         <label htmlFor="game-title" className="visually-hidden">
           Game title
@@ -122,6 +110,32 @@ function NewGame({ lastGame, onCreated }: { lastGame: Game | null; onCreated: ()
   )
 }
 
+/** Winners (alive players) of the game that just ended, for prizes. */
+function LastWinners({ game }: { game: Game }) {
+  const { players } = useRoster(game.id)
+  const winners = players.filter((p) => p.status === 'alive')
+  if (players.length === 0) return null
+  return (
+    <div className="winners-box">
+      <p>
+        <strong>
+          {winners.length === 0 ? 'No winners: everyone was eliminated.' : `Winners (${winners.length}):`}
+        </strong>
+      </p>
+      {winners.length > 0 && (
+        <ul>
+          {winners.map((p) => (
+            <li key={p.id}>{p.full_name}</li>
+          ))}
+        </ul>
+      )}
+      <button type="button" className="small" onClick={() => downloadRosterCsv(players, game.title)}>
+        Export final roster CSV
+      </button>
+    </div>
+  )
+}
+
 const DEADLINE_OPTIONS = [
   { label: 'No time limit', minutes: 0 },
   { label: '5 minutes', minutes: 5 },
@@ -133,10 +147,14 @@ const DEADLINE_OPTIONS = [
 /** One roster subscription per officer screen feeds both the counts and the table. */
 function ActiveGame({ game, onChange }: { game: Game; onChange: () => void }) {
   const { players } = useRoster(game.id)
+  const { rounds, reload } = useRounds(game.id, game.updated_at)
+  const current = rounds.find((r) => r.id === game.current_round_id)
+  const outReason = current?.mode === 'cam' ? 'cam' : 'manual'
   return (
     <>
       <GameControls game={game} players={players} onChange={onChange} />
-      <Roster title={game.title} players={players} />
+      <RoundsPanel game={game} players={players} rounds={rounds} reload={reload} />
+      <Roster title={game.title} players={players} outReason={outReason} />
     </>
   )
 }
@@ -167,7 +185,6 @@ function GameControls({ game, players, onChange }: { game: Game; players: Player
     if (await run('set_lobby', { p_game_id: game.id, p_open: false, p_deadline: null })) onChange()
   }
   async function endGame() {
-    if (!window.confirm(`End "${game.title}"? Players will see "game over" and nobody can join.`)) return
     if (await run('end_game', { p_game_id: game.id })) onChange()
   }
 
@@ -207,9 +224,9 @@ function GameControls({ game, players, onChange }: { game: Game; players: Player
         </div>
       )}
       <div className="row end">
-        <button type="button" className="danger" disabled={busy} onClick={endGame}>
+        <ConfirmButton className="danger" disabled={busy} confirmLabel="End now? Alive players win" onConfirm={endGame}>
           End game
-        </button>
+        </ConfirmButton>
       </div>
       {error && (
         <p className="error" role="alert">
@@ -228,18 +245,22 @@ const REASON_LABEL: Record<NonNullable<Player['eliminated_reason']>, string> = {
   manual: 'by officer',
 }
 
-function Roster({ title, players }: { title: string; players: Player[] }) {
+function Roster({
+  title,
+  players,
+  outReason,
+}: {
+  title: string
+  players: Player[]
+  outReason: 'cam' | 'manual'
+}) {
   const { busy, error, run } = useAction()
   const [query, setQuery] = useState('')
   const q = query.trim().toLowerCase()
   const shown = q ? players.filter((p) => p.full_name.toLowerCase().includes(q)) : players
 
-  async function resetDevice(player: Player) {
-    const ok = window.confirm(
-      `Reset ${player.full_name}'s device? Their current phone loses access, and they can rejoin on any device by entering the same name, even with the lobby locked.`,
-    )
-    if (ok) await run('reset_player_device', { p_player_id: player.id })
-  }
+  const act = (fn: string, player: Player, extra: Record<string, unknown> = {}) =>
+    void run(fn, { p_player_id: player.id, ...extra })
 
   return (
     <fieldset className="group">
@@ -261,6 +282,10 @@ function Roster({ title, players }: { title: string; players: Player[] }) {
           Export CSV
         </button>
       </div>
+      <p className="hint">
+        <strong>Out</strong>: eliminate (cam round or by hand). <strong>Reset device</strong>: the player changed phones
+        or browsers. <strong>Remove</strong>: takes a fake or rude name off the list and the host screen.
+      </p>
       {error && (
         <p className="error" role="alert">
           {error}
@@ -304,15 +329,37 @@ function Roster({ title, players }: { title: string; players: Player[] }) {
                       minute: '2-digit',
                     })}
                   </td>
-                  <td>
-                    <button
-                      type="button"
+                  <td className="row-actions">
+                    {p.status === 'alive' ? (
+                      <button
+                        type="button"
+                        className="small danger"
+                        disabled={busy}
+                        onClick={() => act('eliminate_player', p, { p_reason: outReason })}
+                      >
+                        Out
+                      </button>
+                    ) : (
+                      <button type="button" className="small" disabled={busy} onClick={() => act('revive_player', p)}>
+                        Revive
+                      </button>
+                    )}
+                    <ConfirmButton
                       className="small"
                       disabled={busy || p.rejoin_allowed}
-                      onClick={() => resetDevice(p)}
+                      confirmLabel="Reset? Click again"
+                      onConfirm={() => act('reset_player_device', p)}
                     >
                       Reset device
-                    </button>
+                    </ConfirmButton>
+                    <ConfirmButton
+                      className="small"
+                      disabled={busy}
+                      confirmLabel="Remove? Click again"
+                      onConfirm={() => act('remove_player', p)}
+                    >
+                      Remove
+                    </ConfirmButton>
                   </td>
                 </tr>
               ))}

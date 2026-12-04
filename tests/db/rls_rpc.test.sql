@@ -241,6 +241,9 @@ do $$ begin
   perform pg_temp.expect_error(format('select public.submit_answer(%L, ''   '')', pg_temp.id('r1')), 'invalid_answer');
   perform pg_temp.expect_error(format('select public.reveal_round(%L)', pg_temp.id('r1')), 'forbidden');
   perform pg_temp.expect_error(format('select public.eliminate_player(%L)', pg_temp.id('p1')), 'forbidden');
+  perform pg_temp.expect_error(format('select public.round_results(%L)', pg_temp.id('r1')), 'forbidden');
+  perform pg_temp.expect_error(format('select public.remove_player(%L)', pg_temp.id('p1')), 'forbidden');
+  perform pg_temp.expect_error(format('select public.delete_round(%L)', pg_temp.id('r1')), 'forbidden');
   perform pg_temp.expect_error(format('update public.players set status = ''alive'' where id = %L', pg_temp.id('p3')), 'permission denied');
   perform pg_temp.expect_error(format('insert into public.answers (round_id, player_id, raw, normalized) values (%L, %L, ''a'', ''a'')',
     pg_temp.id('r1'), pg_temp.id('p3')), 'permission denied');
@@ -252,6 +255,9 @@ reset role;
 select pg_temp.as_user(pg_temp.id('a1'));
 do $$ begin
   assert (select count(*) from public.answers where round_id = pg_temp.id('r1')) = 3, 'admin sees all answers';
+  -- /host data: answered count now, no answer groups before the reveal
+  assert public.round_results(pg_temp.id('r1')) = '{"status": "open", "answered": 3, "eliminated": 0, "groups": []}'::jsonb,
+    'round_results hides groups before reveal';
 end $$;
 insert into tc values ('before_close', pg_temp.games_writes());
 select public.close_round(pg_temp.id('r1'));
@@ -269,6 +275,10 @@ begin
   assert (select alive_count = 1 and player_count = 4 from public.game_stats where game_id = pg_temp.id('game')), 'counts after reveal';
   assert (select revealed_answer = 'SDAO' from public.rounds where id = pg_temp.id('r1')), 'answer revealed';
   assert pg_temp.games_writes() - n = 1, 'reveal writes games once';
+  -- groups: poison always (shown as the official answer); singles and troll groups never
+  assert public.round_results(pg_temp.id('r1')) =
+    '{"status": "revealed", "answered": 3, "eliminated": 3, "groups": [{"answer": "SDAO", "count": 1, "poison": true}]}'::jsonb,
+    'round_results after reveal';
   perform pg_temp.expect_error(format('select public.reveal_round(%L)', pg_temp.id('r1')), 'round_not_revealable');
 end $$;
 reset role;
@@ -301,6 +311,13 @@ end $$;
 insert into t select 'r2', (public.create_round(pg_temp.id('game'), 'text', 'Fruit', 'Mango')).id;
 select public.start_round(pg_temp.id('r2'), 10);
 reset role;
+-- 1 s after the timer: still inside the submit grace, so reveal must wait
+update public.rounds set ends_at = now() - interval '1 second' where id = pg_temp.id('r2');
+select pg_temp.as_user(pg_temp.id('a1'));
+do $$ begin
+  perform pg_temp.expect_error(format('select public.reveal_round(%L)', pg_temp.id('r2')), 'timer_running');
+end $$;
+reset role;
 update public.rounds set ends_at = now() - interval '10 seconds' where id = pg_temp.id('r2');
 select pg_temp.as_user(pg_temp.id('b2'));
 do $$ begin
@@ -321,6 +338,31 @@ reset role;
 select pg_temp.as_user(pg_temp.id('b2'));
 do $$ begin
   assert (select count(*) from public.players) = 0, 'old device lost access';
+end $$;
+reset role;
+
+-- Reveal after the grace; draft delete + renumber; remove a player
+select pg_temp.as_user(pg_temp.id('a1'));
+do $$
+declare n bigint := pg_temp.games_writes();
+begin
+  assert public.reveal_round(pg_temp.id('r2')) = '{"poison": 0, "no_answer": 4}'::jsonb, 'reveal after grace, nobody answered';
+  assert public.undo_round(pg_temp.id('r2')) = 4, 'undo when everyone fell';
+  n := pg_temp.games_writes();
+  assert public.remove_player(pg_temp.id('p3')) = true, 'remove player';
+  assert public.remove_player(pg_temp.id('p3')) = false, 'second remove is a no-op';
+  assert pg_temp.games_writes() = n, 'remove_player must not write games';
+  assert (select player_count = 3 and alive_count = 3 from public.game_stats where game_id = pg_temp.id('game')), 'counts after remove';
+  perform pg_temp.expect_error(format('select public.delete_round(%L)', pg_temp.id('r1')), 'round_not_draft');
+end $$;
+insert into t select 'r3', (public.create_round(pg_temp.id('game'), 'cam', 'Pet', 'Dog')).id;
+insert into t select 'r4', (public.create_round(pg_temp.id('game'), 'text', 'Color', 'Blue')).id;
+insert into t select 'r5', (public.create_round(pg_temp.id('game'), 'text', 'Snack', 'Chips')).id;
+do $$ begin
+  assert public.delete_round(pg_temp.id('r3')) = true, 'delete draft';
+  assert (select array_agg(number order by number) from public.rounds where game_id = pg_temp.id('game')) = array[1, 2, 3, 4],
+    'drafts renumbered';
+  assert (select number from public.rounds where id = pg_temp.id('r5')) = 4, 'last draft moved up';
 end $$;
 reset role;
 
