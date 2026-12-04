@@ -190,6 +190,13 @@ function RunningRound({
 
 type Group = { normalized: string; sample: string; count: number; flag: 'poison' | 'check' | null }
 
+/** Rough English singular per word ("mangoes" -> "mango", "dogs" -> "dog") for the Check flag. */
+const singular = (text: string) =>
+  text
+    .split(' ')
+    .map((w) => (w.length > 3 ? w.replace(/(es|s)$/, '') : w))
+    .join(' ')
+
 function groupAnswers(answers: Answer[], keys: string[]): Group[] {
   const byKey = new Map<string, Answer[]>()
   for (const a of answers) byKey.set(a.normalized, [...(byKey.get(a.normalized) ?? []), a])
@@ -201,7 +208,10 @@ function groupAnswers(answers: Answer[], keys: string[]): Group[] {
     const padded = ` ${normalized} `
     const flag = keys.includes(normalized)
       ? 'poison'
-      : keys.some((k) => padded.includes(` ${k} `) || ` ${k} `.includes(padded))
+      : keys.some(
+            (k) =>
+              padded.includes(` ${k} `) || ` ${k} `.includes(padded) || singular(normalized) === singular(k),
+          )
         ? 'check'
         : null
     groups.push({ normalized, sample, count: list.length, flag })

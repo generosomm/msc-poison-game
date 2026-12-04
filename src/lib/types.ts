@@ -26,6 +26,7 @@ export type Player = {
   status: 'alive' | 'eliminated'
   eliminated_reason: 'poison' | 'no_answer' | 'invalid' | 'cam' | 'manual' | null
   eliminated_round_id: string | null
+  eliminated_at: string | null
   joined_at: string
 }
 

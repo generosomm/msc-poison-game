@@ -38,3 +38,6 @@ dist-ssr
 
 # stress-test bot sessions
 .stress-bots.json
+
+# private event content (round list with poisons): never commit
+/private/

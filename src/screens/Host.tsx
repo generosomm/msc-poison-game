@@ -1,7 +1,9 @@
 import QRCode from 'qrcode'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Confetti } from '../components/Confetti'
 import { XpWindow } from '../components/XpWindow'
 import { formatCountdown, useServerNow } from '../lib/clock'
+import { enableSound, playFanfare, playReveal, playStart, playTick, soundOn } from '../lib/sound'
 import { useCurrentRound, useLatestGame, useRoster, useRoundResults } from '../lib/live'
 import type { Game, Player, Round } from '../lib/types'
 import { useOfficer, useSession } from '../lib/session'
@@ -29,7 +31,41 @@ export function Host() {
       </XpWindow>
     )
   }
-  return <HostStage />
+  return (
+    <>
+      <HostStage />
+      <HostTaskbar />
+    </>
+  )
+}
+
+/** XP-style taskbar along the bottom of the shared screen: start pill, sound toggle, clock. */
+function HostTaskbar() {
+  const now = useServerNow(1000)
+  const [sound, setSound] = useState(soundOn)
+  return (
+    <footer className="taskbar">
+      <span className="start-pill">MSC Poison Game</span>
+      <span className="tray">
+        <button
+          type="button"
+          className="tray-button"
+          aria-pressed={sound}
+          onClick={() => {
+            enableSound()
+            setSound(true)
+            playStart()
+          }}
+          title={sound ? 'Sound is on' : 'Turn on sound effects'}
+        >
+          {sound ? 'Sound on' : 'Sound off'}
+        </button>
+        <time className="tabular">
+          {new Date(now).toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' })}
+        </time>
+      </span>
+    </footer>
+  )
 }
 
 const joinUrl = `${window.location.origin}/`
@@ -43,7 +79,7 @@ function useQrDataUrl(text: string) {
 }
 
 function HostStage() {
-  const { game, loading } = useLatestGame()
+  const { game, loading } = useLatestGame(3000)
   const active = game && game.phase !== 'ended' ? game : null
   const { players } = useRoster(game?.id ?? null)
   const round = useCurrentRound(active?.phase === 'playing' ? active : null)
@@ -123,6 +159,8 @@ function HostRound({ game, round, players }: { game: Game; round: Round; players
   const timeUp = round.status !== 'open' || remaining <= 0
   const revealed = round.status === 'revealed'
   const maxCount = Math.max(1, ...(results?.groups.map((g) => g.count) ?? [1]))
+  const secondsLeft = timeUp ? 0 : Math.ceil(remaining / 1000)
+  useRoundSounds(round, secondsLeft)
 
   return (
     <XpWindow title={`${game.title}: Round ${round.number}`} wide>
@@ -133,7 +171,7 @@ function HostRound({ game, round, players }: { game: Game; round: Round; players
         <p className="host-category">{round.category}</p>
         {revealed ? (
           <div className="host-reveal">
-            <p className="host-label">The poison was</p>
+            <p className="host-label">The poison was…</p>
             <p className="host-poison">{round.revealed_answer}</p>
             <p className="host-count">
               {round.mode === 'text' && results && (
@@ -157,7 +195,7 @@ function HostRound({ game, round, players }: { game: Game; round: Round; players
           </div>
         ) : (
           <>
-            <p className={`host-timer tabular${!timeUp && remaining < 5000 ? ' urgent' : ''}`}>
+            <p className={`host-timer tabular${!timeUp && remaining < 5000 ? ' urgent' : ''}`} key={secondsLeft <= 5 ? secondsLeft : 't'}>
               {timeUp ? "Time's up!" : formatCountdown(remaining)}
             </p>
             <p className="host-count">
@@ -182,9 +220,13 @@ function HostRound({ game, round, players }: { game: Game; round: Round; players
 
 function HostWinners({ game, players }: { game: Game; players: Player[] }) {
   const winners = players.filter((p) => p.status === 'alive')
+  useEffect(() => {
+    if (soundOn()) playFanfare()
+  }, [game.id])
   return (
     <XpWindow title={`${game.title}: Results`} wide>
       <div className="host-round">
+        {winners.length > 0 && <Confetti />}
         {winners.length > 0 ? (
           <>
             <p className="host-label">{winners.length === 1 ? 'Our winner' : `Our ${winners.length} winners`}</p>
@@ -201,4 +243,22 @@ function HostWinners({ game, players }: { game: Game; players: Player[] }) {
       </div>
     </XpWindow>
   )
+}
+
+/** Start chime, last-5-seconds ticks, and the reveal chord (timed with the poison pop-in). */
+function useRoundSounds(round: Round, secondsLeft: number) {
+  const last = useRef<{ id: string; status: Round['status'] } | null>(null)
+  useEffect(() => {
+    const prev = last.current
+    last.current = { id: round.id, status: round.status }
+    if (!prev || !soundOn()) return
+    if (round.status === 'open' && (prev.id !== round.id || prev.status !== 'open')) playStart()
+    if (round.status === 'revealed' && prev.status !== 'revealed') {
+      const id = window.setTimeout(playReveal, 1100)
+      return () => window.clearTimeout(id)
+    }
+  }, [round.id, round.status])
+  useEffect(() => {
+    if (soundOn() && round.status === 'open' && secondsLeft > 0 && secondsLeft <= 5) playTick()
+  }, [secondsLeft, round.status])
 }

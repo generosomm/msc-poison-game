@@ -51,7 +51,7 @@ function SignOut() {
 }
 
 function ControlPanel({ email }: { email: string }) {
-  const { game, loading, reload } = useLatestGame()
+  const { game, loading, reload } = useLatestGame(3000)
   const active = game && game.phase !== 'ended' ? game : null
 
   return (

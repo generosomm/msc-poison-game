@@ -64,8 +64,11 @@ function useLiveQuery(
   }, [key, load, filter?.table, filter?.filter, channelName, pollMs]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-/** The newest game (running or just ended), live. */
-export function useLatestGame() {
+/**
+ * The newest game (running or just ended), live. `pollMs` is the safety-net
+ * poll: 8 s for the ~80 phones, 3 s for the few officer and host screens.
+ */
+export function useLatestGame(pollMs = 8000) {
   const [state, setState] = useState<{ loading: boolean; game: Game | null; failed: boolean }>({
     loading: true,
     game: null,
@@ -80,7 +83,7 @@ export function useLatestGame() {
       .maybeSingle<Game>()
     setState((prev) => (error ? { ...prev, loading: false, failed: true } : { loading: false, game: data, failed: false }))
   }, [])
-  useLiveQuery('games', load, GAMES_FILTER, 8000) // poll: safety net if realtime silently dropped
+  useLiveQuery('games', load, GAMES_FILTER, pollMs) // poll: safety net if realtime silently dropped
   return { ...state, reload: load }
 }
 const GAMES_FILTER = { table: 'games' }

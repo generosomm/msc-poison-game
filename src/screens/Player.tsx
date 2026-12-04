@@ -1,4 +1,5 @@
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useEffect, useState } from 'react'
+import { Confetti } from '../components/Confetti'
 import { XpWindow } from '../components/XpWindow'
 import { PrivacyNotice } from '../content/PrivacyNotice'
 import { formatCountdown, useServerNow } from '../lib/clock'
@@ -236,6 +237,9 @@ const OUT_REASON: Record<NonNullable<PlayerRow['eliminated_reason']>, string> = 
 
 function Eliminated({ player, round }: { player: PlayerRow; round: Round | null }) {
   const thisRound = round && round.id === player.eliminated_round_id ? round : null
+  useEffect(() => {
+    navigator.vibrate?.([200, 100, 200]) // Android buzz; iPhones ignore it
+  }, [player.eliminated_at])
   return (
     <XpWindow title="Critical Error" tone="error">
       <div className="error-dialog">
@@ -315,7 +319,11 @@ function RoundScreen({
       <p className="category-line">
         {round.mode === 'cam' ? 'Show on camera:' : 'Category:'} <strong>{round.category}</strong>
       </p>
-      <p className={`countdown tabular${!timeUp && remaining < 5000 ? ' urgent' : ''}`} aria-live="off">
+      <p
+        className={`countdown tabular${!timeUp && remaining < 5000 ? ' urgent' : ''}`}
+        key={!timeUp && remaining < 5000 ? Math.ceil(remaining / 1000) : 't'}
+        aria-live="off"
+      >
         {timeUp ? "Time's up!" : formatCountdown(remaining)}
       </p>
       {round.mode === 'cam' ? (
@@ -392,6 +400,7 @@ function GameOver({ game, player }: { game: Game; player: PlayerRow }) {
   if (player.status === 'alive') {
     return (
       <XpWindow title="Congratulations!">
+        <Confetti />
         <div className="result-safe">
           <span className="safe-icon" aria-hidden="true">
             ★
