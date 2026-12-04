@@ -1368,3 +1368,122 @@ button.with-icon {
 .window-error .title-button[aria-pressed='false'] {
   background: linear-gradient(180deg, #c99a94 0%, #a0655d 100%);
 }
+
+/* a fieldset is as wide as its widest content by default; let it shrink like a div */
+fieldset,
+.desktop > .window {
+  min-width: 0;
+}
+
+/* phones (under 600px): a tighter officer panel and player window, nothing wider than the screen */
+@media (max-width: 599px) {
+  .desktop {
+    padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
+  }
+  .window-wide .window-body {
+    padding: 12px 12px 14px;
+  }
+  .panel-head {
+    margin-bottom: 10px;
+  }
+  .panel-head p {
+    overflow-wrap: anywhere;
+  }
+  .group {
+    padding: 4px 10px 10px;
+    margin-bottom: 10px;
+  }
+  .stats {
+    gap: 2px 20px;
+    margin: 2px 0 8px;
+  }
+  .stats dd {
+    font-size: 1rem;
+  }
+  .window-wide .hint {
+    font-size: 0.8125rem;
+    margin-top: 8px;
+  }
+  .row.end {
+    margin-top: 8px;
+  }
+  /* a setting's name on its own line, its control full width, paired buttons share the line */
+  .group .row > label:not(.visually-hidden, .check) {
+    flex-basis: 100%;
+    margin: 4px 0 -4px;
+    font-size: 0.875rem;
+  }
+  .group .row > select {
+    flex: 1 1 100%;
+  }
+  .group .row > input.narrow {
+    flex: 1 1 0;
+  }
+  .row input:not([type='checkbox']) {
+    flex-basis: 120px;
+    min-width: 0;
+  }
+  .group .row > select + .primary,
+  .group .row > select + .primary + button {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .group .row > .hint {
+    flex-basis: 100%;
+    margin-top: 0;
+  }
+  textarea {
+    font-size: 16px;
+  }
+  /* roster: one compact card per player instead of a four-column table */
+  .roster thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .roster tbody tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 8px;
+    padding: 8px 10px;
+    border-bottom: 1px solid #eeede6;
+  }
+  .roster td {
+    padding: 0;
+    border: 0;
+  }
+  .roster td:nth-child(1) {
+    grid-area: 1 / 1;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+  .roster td:nth-child(2) {
+    grid-area: 2 / 1 / 3 / 3;
+  }
+  .roster td:nth-child(3) {
+    grid-area: 1 / 2;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+  .roster td:nth-child(4) {
+    grid-area: 3 / 1 / 4 / 3;
+    justify-content: flex-start;
+  }
+  .roster .row-actions button {
+    min-height: 40px;
+  }
+  /* long answers and names wrap inside the officer tables instead of widening them */
+  .listview table:not(.roster) th,
+  .listview table:not(.roster) td {
+    padding: 6px 8px;
+    overflow-wrap: anywhere;
+  }
+  .listview th,
+  .listview .status,
+  .listview button {
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+}

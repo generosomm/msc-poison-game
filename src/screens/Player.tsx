@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useState } from 'react'
 import { Confetti } from '../components/Confetti'
 import { Icon } from '../components/Icon'
+import { MusicButton, SoundButton } from '../components/SoundButton'
 import { TitleBarControls } from '../components/titleBar'
 import { XpWindow } from '../components/XpWindow'
 import { PrivacyNotice } from '../content/PrivacyNotice'
@@ -8,7 +9,7 @@ import { formatCountdown, serverNow, useServerNow } from '../lib/clock'
 import { friendlyError } from '../lib/errors'
 import { useCurrentRound, useGameStats, useLatestGame, useOwnAnswer, useOwnPlayer } from '../lib/live'
 import { useSession } from '../lib/session'
-import { setMusic, setSoundEffects, sfx, useLobbyMusic, useSoundPrefs } from '../lib/sound'
+import { setSoundEffects, sfx, useLobbyMusic } from '../lib/sound'
 import { supabase } from '../lib/supabase'
 import type { Game, Player as PlayerRow, Round } from '../lib/types'
 
@@ -241,6 +242,15 @@ function Joined({
   }
 
   return (
+    // lobby only: a music switch next to the speaker in the title bar
+    <TitleBarControls.Provider
+      value={
+        <>
+          <MusicButton />
+          <SoundButton />
+        </>
+      }
+    >
     <XpWindow title="New hardware found">
       <Flask />
       <p>
@@ -263,23 +273,10 @@ function Joined({
         )}
       </p>
       <HowToPlay target={game.target_winners} />
-      <MusicButton />
       <About />
-      <p className="hint">Keep this page open. If you switch apps, it catches up when you come back.</p>
+      <p className="hint">Keep this page open. If you switch apps, it catches up when you come back. Tap the note in the title bar for lobby music.</p>
     </XpWindow>
-  )
-}
-
-/** Opt-in lobby music: it stops by itself when the first round starts. */
-function MusicButton() {
-  const { music } = useSoundPrefs()
-  return (
-    <div className="actions actions-start">
-      <button type="button" className="with-icon" aria-pressed={music} onClick={() => setMusic(!music)}>
-        <Icon name="music" size={18} />
-        {music ? 'Stop the music' : 'Play lobby music'}
-      </button>
-    </div>
+    </TitleBarControls.Provider>
   )
 }
 

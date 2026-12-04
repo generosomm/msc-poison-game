@@ -341,7 +341,7 @@ function Roster({
         ) : shown.length === 0 ? (
           <p className="empty">No player matches “{query}”.</p>
         ) : (
-          <table>
+          <table className="roster">
             <thead>
               <tr>
                 <th scope="col">Name</th>

@@ -125,6 +125,16 @@ export const sfx = {
     tone(330, 0, 0.22, { type: 'triangle', gain: 0.16 })
     tone(220, 0.18, 0.5, { type: 'triangle', gain: 0.16 })
   }),
+  /** A dropdown (How to play, About, privacy notice) opens: a soft rising pop. */
+  open: effect(() => {
+    tone(784, 0, 0.07, { type: 'triangle', gain: 0.07 })
+    tone(1175, 0.045, 0.1, { type: 'triangle', gain: 0.07 })
+  }),
+  /** ...and closes: the same pop, falling and quieter. */
+  close: effect(() => {
+    tone(1175, 0, 0.06, { type: 'triangle', gain: 0.05 })
+    tone(784, 0.04, 0.08, { type: 'triangle', gain: 0.05 })
+  }),
   /** Host reveal: a low "uh-oh" chord. */
   reveal: effect(() => {
     tone(196, 0, 0.6, { type: 'triangle', gain: 0.2 })
@@ -232,4 +242,24 @@ export function useLobbyMusic(active: boolean, pauseWhenHidden = true) {
       stopMusic()
     }
   }, [active, music, pauseWhenHidden])
+}
+
+// Every <details> dropdown on any page pops when a person opens or closes it.
+// (A dropdown that starts open fires "toggle" on its own; only react right after a tap.)
+if (typeof document !== 'undefined') {
+  let lastInput = 0
+  const mark = () => {
+    lastInput = Date.now()
+  }
+  document.addEventListener('pointerdown', mark, { capture: true })
+  document.addEventListener('keydown', mark, { capture: true })
+  document.addEventListener(
+    'toggle',
+    (e) => {
+      if (!(e.target instanceof HTMLDetailsElement) || Date.now() - lastInput > 1500) return
+      if (e.target.open) sfx.open()
+      else sfx.close()
+    },
+    { capture: true },
+  )
 }
