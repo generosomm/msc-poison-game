@@ -33,13 +33,15 @@ function unlock() {
   if (ctx.state !== 'running') void ctx.resume()
 }
 
-// A saved "on" survives reloads, but audio still needs a fresh tap to start.
+// Audio needs a tap to start, and iPhones/iPads pause it ("interrupted") every
+// time the player switches to the Teams app. So every tap while sound or music
+// is on wakes it up again; the check is free when it is already running.
 if (typeof document !== 'undefined') {
-  const onFirstTap = () => {
-    if (prefs.sfx || prefs.music) unlock()
+  const onTap = () => {
+    if ((prefs.sfx || prefs.music) && ctx?.state !== 'running') unlock()
   }
-  document.addEventListener('pointerdown', onFirstTap, { once: true, capture: true })
-  document.addEventListener('keydown', onFirstTap, { once: true, capture: true })
+  document.addEventListener('pointerdown', onTap, { capture: true })
+  document.addEventListener('keydown', onTap, { capture: true })
 }
 
 function setPref(key: keyof Prefs, on: boolean) {

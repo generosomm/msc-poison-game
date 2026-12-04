@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useState } from 'react'
 import { Confetti } from '../components/Confetti'
 import { Icon } from '../components/Icon'
+import { TitleBarControls } from '../components/titleBar'
 import { XpWindow } from '../components/XpWindow'
 import { PrivacyNotice } from '../content/PrivacyNotice'
 import { formatCountdown, serverNow, useServerNow } from '../lib/clock'
@@ -151,6 +152,8 @@ function JoinForm({
   }
 
   return (
+    // the "Play game sounds" box below is the sound switch here; the title-bar one appears after joining
+    <TitleBarControls.Provider value={null}>
     <XpWindow title="Join the MSC Poison Game">
       {open ? (
         <p>
@@ -201,6 +204,7 @@ function JoinForm({
         </div>
       </form>
     </XpWindow>
+    </TitleBarControls.Provider>
   )
 }
 

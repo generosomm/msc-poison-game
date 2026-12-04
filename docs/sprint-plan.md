@@ -35,6 +35,7 @@ Launch polish (Dec 4, about 9 PM, live): link preview image and tags for Teams/M
 
 Still open:
 1. Committee test run (proposed 9 PM, Dec 4) with 3 to 5 real phones. Also check there on real phones: survive and out screens, and that a poisoned phone never flashes "You survived!" before the out screen. Cam rounds were tested in a browser on Dec 4 ([testing](testing.md)); try one with real cameras in the Teams call.
+   Sound (added Dec 4, checked only in Chrome by counting notes, not by ear): on a real iPhone, join with sounds on, switch to Teams and back, tap once, and check the next lock-in clicks. The iPhone silent switch mutes web audio. Host: share with "Include computer sound" and check the music and ticks reach the call. Also look at the screens on a real iPad (portrait and landscape).
 2. GC answers: tie rule (default all tied out) and what happens when every answer is different (default: only non-answerers out).
 3. Merwin: change the "mscadmin" password that was posted in the GC; approve the round list (`private/rounds-draft.txt`, needs rewriting to categories only for text rounds).
 4. Real phone check (iPhone + PLDT, switching apps mid-round, A13) and host sound through Teams.
