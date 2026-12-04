@@ -9,6 +9,15 @@
 | Cam eliminators | 2 to 3 officers, each watching part of the Teams grid | `/admin` roster search |
 | Attendance checker | [name] | Teams attendance CSV vs roster export |
 
+## Adding an officer
+
+1. Supabase dashboard > Authentication > Users > Add user > Create new user, with their email and a password they choose, and **Auto Confirm User** ticked.
+2. Make them an officer (Merwin or Claude runs this):
+   `insert into public.admins (user_id) select id from auth.users where lower(email) = lower('<email>') and not is_anonymous;`
+3. They sign in at https://msc-poison-game.vercel.app/admin.
+
+Remove one with `delete from public.admins where user_id = (select id from auth.users where lower(email) = lower('<email>'));`
+
 ## Before the lobby opens
 
 1. Stress-test players deleted, game reset, rounds loaded and checked by a second officer.

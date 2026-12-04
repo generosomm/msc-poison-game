@@ -4,7 +4,7 @@ Deadline: event on **Dec 5, 2026**. Order = build order. Each slice ends with so
 
 | ID | Outcome | Acceptance | Depends | Status | Record |
 | --- | --- | --- | --- | --- | --- |
-| S01 | Foundation: app scaffold, Supabase schema + RLS + RPCs, admin login, base XP styles, first Vercel deploy | A5 (secrecy denied paths) | accounts ready | Implemented | [S01](sprints/S01.md) |
+| S01 | Foundation: app scaffold, Supabase schema + RLS + RPCs, admin login, base XP styles, first Vercel deploy | A5 (secrecy denied paths) | accounts ready | Done | [S01](sprints/S01.md) |
 | S02 | Lobby: join + privacy consent, lock/deadline, QR on host, roster + CSV export, device reset + rejoin | A1, A2, A3, A11, A12 | S01 | Planned | create on start |
 | S03 | Text round end to end: start, timer, submit, review groups (poison-word flag), reveal, auto-eliminate, live player result, reconnect refetch, host screen | A4, A6, A7, A13 | S02 | Planned | create on start |
 | S04 | Cam round + safety tools: cam mode, name search eliminate, revive, undo round, end game + winners | A7, A8 | S03 | Planned | create on start |
@@ -21,7 +21,7 @@ Never cut: join + lock, grouped review, reveal, revive, reconnect refetch, secre
 
 ## Current handoff
 
-Planning docs written (Dec 4). Workflow: Universal Web Dev for the whole project in this conversation. Event time: **pending**, it sets the latest time for the committee test run. Setup (Dec 4): Vite + React + TS starter deployed at https://msc-poison-game.vercel.app from private repo `generosomm/msc-poison-game` (Vercel Git-connected). Supabase CLI logged in. Merwin paused `ojt-hunter` to free a Supabase slot; restore it from the dashboard after the event. Supabase project `msc-poison-game` created (Singapore) and linked; anonymous sign-ins on and tested; sign-ups must stay on (see PROJECT.md security rules); public URL + publishable key set in `.env.local` and Vercel. Test anonymous users (from API smoke runs) get wiped with the pre-event reset. S01 implemented: schema, RLS, RPCs live and tested. Next: Merwin creates his officer account (Supabase > Authentication > Add user, auto-confirm), Claude adds it to `admins`, sign-in checked on the live site, then S02. S02 must decide: should the player screen refuse a non-anonymous (officer) session? `join_game` does not check `is_anonymous`. Event time and round content still pending.
+Planning docs written (Dec 4). Workflow: Universal Web Dev for the whole project in this conversation. Event time: **pending**, it sets the latest time for the committee test run. Setup (Dec 4): Vite + React + TS starter deployed at https://msc-poison-game.vercel.app from private repo `generosomm/msc-poison-game` (Vercel Git-connected). Supabase CLI logged in. Merwin paused `ojt-hunter` to free a Supabase slot; restore it from the dashboard after the event. Supabase project `msc-poison-game` created (Singapore) and linked; anonymous sign-ins on and tested; sign-ups must stay on (see PROJECT.md security rules); public URL + publishable key set in `.env.local` and Vercel. Test anonymous users (from API smoke runs) get wiped with the pre-event reset. S01 done: schema, RLS, RPCs live and tested; Merwin is the first officer and signed in on the live site. Next: S02 (lobby). S02 must decide: should the player screen refuse a non-anonymous (officer) session? `join_game` does not check `is_anonymous`. Event time and round content still pending.
 
 ## Pending decisions (do not block S01)
 
