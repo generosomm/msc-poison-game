@@ -61,5 +61,7 @@ export type RoundResults = {
   status: Round['status']
   answered: number
   eliminated: number
+  no_answer: number
+  ruled_out: number
   groups: { answer: string; count: number; poison: boolean }[]
 }

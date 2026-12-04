@@ -150,6 +150,11 @@ function HostStage() {
   )
 }
 
+// poison + up to this many other bars; the rest of the answers become chips
+const BAR_LIMIT = 6
+// more answer groups than this: smaller headings so 100 players fit a 1280x800 share
+const COMPACT_AFTER = 12
+
 function HostRound({ game, round, players }: { game: Game; round: Round; players: Player[] }) {
   const now = useServerNow(250)
   const results = useRoundResults(round, game.updated_at)
@@ -159,12 +164,17 @@ function HostRound({ game, round, players }: { game: Game; round: Round; players
   const timeUp = round.status !== 'open' || remaining <= 0
   const revealed = round.status === 'revealed'
   const maxCount = Math.max(1, ...(results?.groups.map((g) => g.count) ?? [1]))
+  // Bars for the poison and the biggest groups; every other answer as a chip,
+  // so the screen adds up to everyone who played the round.
+  const groups = results?.groups ?? []
+  const bars = groups.filter((g, i) => g.poison || (g.count >= 2 && i < BAR_LIMIT))
+  const others = groups.filter((g) => !bars.includes(g))
   const secondsLeft = timeUp ? 0 : Math.ceil(remaining / 1000)
   useRoundSounds(round, secondsLeft)
 
   return (
     <XpWindow title={`${game.title}: Round ${round.number}`} wide>
-      <div className="host-round">
+      <div className={`host-round${revealed && groups.length > COMPACT_AFTER ? ' compact' : ''}`}>
         <p className="host-label">
           Round {round.number} · {round.mode === 'cam' ? 'Show it on camera' : 'Type your answer on your phone'}
         </p>
@@ -185,9 +195,9 @@ function HostRound({ game, round, players }: { game: Game; round: Round; players
             {game.target_winners && alive > 0 && alive <= game.target_winners && (
               <p className="host-final">We have our final {alive}!</p>
             )}
-            {round.mode === 'text' && results && results.groups.length > 0 && (
+            {round.mode === 'text' && results && bars.length > 0 && (
               <ul className="answer-bars" aria-label="Most common answers">
-                {results.groups.map((g) => (
+                {bars.map((g) => (
                   <li key={g.answer} className={g.poison ? 'poison' : undefined}>
                     <span className="bar-label">{g.answer}</span>
                     <span className="bar" style={{ width: `${(g.count / maxCount) * 100}%` }} />
@@ -195,6 +205,26 @@ function HostRound({ game, round, players }: { game: Game; round: Round; players
                   </li>
                 ))}
               </ul>
+            )}
+            {round.mode === 'text' && results && others.length > 0 && (
+              <ul className="name-chips answer-chips" aria-label="Other answers">
+                {others.map((g) => (
+                  <li key={g.answer}>
+                    {g.answer}
+                    {g.count > 1 && <span className="tabular"> ×{g.count}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {round.mode === 'text' && results && (results.no_answer > 0 || results.ruled_out > 0) && (
+              <p className="answer-tally">
+                {[
+                  results.no_answer > 0 && `${results.no_answer} sent no answer`,
+                  results.ruled_out > 0 && `${results.ruled_out} ruled out by officers`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
             )}
           </div>
         ) : (

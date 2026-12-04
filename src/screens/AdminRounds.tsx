@@ -3,7 +3,7 @@ import { ConfirmButton } from '../components/ConfirmButton'
 import { formatCountdown, useServerNow } from '../lib/clock'
 import { useAnswers } from '../lib/live'
 import { parseRounds } from '../lib/rounds'
-import type { Answer, Game, Player, RoundWithSecret } from '../lib/types'
+import type { Answer, Game, Player, Round, RoundWithSecret } from '../lib/types'
 import { useAction } from '../lib/useAction'
 
 const SECONDS = [10, 15, 20, 30, 45, 60, 90, 120]
@@ -191,7 +191,10 @@ function RunningRound({
         </p>
       )}
       {round.mode === 'text' && (
-        <AnswerReview round={round} answers={answers} players={players} onChange={reloadAnswers} />
+        <>
+          <AnswerReview round={round} answers={answers} players={players} onChange={reloadAnswers} />
+          <PlayerAnswers round={round} answers={answers} players={players} />
+        </>
       )}
     </fieldset>
   )
@@ -315,6 +318,76 @@ function AnswerReview({
   )
 }
 
+const OUT_LABEL: Record<NonNullable<Player['eliminated_reason']>, string> = {
+  poison: 'Out: poison',
+  no_answer: 'Out: no answer',
+  invalid: 'Out: troll',
+  cam: 'Out: cam',
+  manual: 'Out: by hand',
+}
+
+/** Officers only: every player in this round with their answer, sorted by answer so groups sit together. */
+function PlayerAnswers({ round, answers, players }: { round: Round; answers: Answer[]; players: Player[] }) {
+  const [query, setQuery] = useState('')
+  const rows = useMemo(() => {
+    const byPlayer = new Map(answers.map((a) => [a.player_id, a]))
+    return players
+      .filter((p) => byPlayer.has(p.id) || p.status === 'alive' || p.eliminated_round_id === round.id)
+      .map((p) => ({ player: p, answer: byPlayer.get(p.id) ?? null }))
+      .sort(
+        (a, b) =>
+          (a.answer?.normalized ?? '￿').localeCompare(b.answer?.normalized ?? '￿') ||
+          a.player.full_name.localeCompare(b.player.full_name),
+      )
+  }, [answers, players, round.id])
+  const q = query.trim().toLowerCase()
+  const shown = q
+    ? rows.filter((r) => r.player.full_name.toLowerCase().includes(q) || r.answer?.raw.toLowerCase().includes(q))
+    : rows
+  return (
+    <details className="player-answers">
+      <summary>
+        Every player's answer (<span className="tabular">{rows.length}</span>)
+      </summary>
+      <input
+        type="search"
+        aria-label="Search name or answer"
+        placeholder="Search name or answer"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      <div className="listview">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Answer</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map(({ player, answer }) => (
+              <tr key={player.id}>
+                <td>{player.full_name}</td>
+                <td>{answer ? answer.raw : <span className="hint">no answer</span>}</td>
+                <td>
+                  {player.status === 'alive' ? (
+                    <span className="status alive">Alive</span>
+                  ) : (
+                    <span className="status out">
+                      {player.eliminated_reason ? OUT_LABEL[player.eliminated_reason] : 'Out'}
+                    </span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  )
+}
+
 function RevealedRound({
   round,
   players,
@@ -325,6 +398,7 @@ function RevealedRound({
   onChange: () => void
 }) {
   const { busy, error, run } = useAction()
+  const { answers } = useAnswers(round.mode === 'text' ? round.id : null, false)
   const out = players.filter((p) => p.eliminated_round_id === round.id).length
   const alive = players.filter((p) => p.status === 'alive').length
 
@@ -361,6 +435,7 @@ function RevealedRound({
           {error}
         </p>
       )}
+      {round.mode === 'text' && <PlayerAnswers round={round} answers={answers} players={players} />}
     </fieldset>
   )
 }

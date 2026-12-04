@@ -38,6 +38,8 @@ Commands are pending until the app is scaffolded; record real ones here once the
 
 Game "Stress test (Claude)": 80 bots joined in a 5 s rush, 3 rounds (text, cam, text), reveal, cam eliminations, undo, end. 0 errors. Officer page showed 80 players within 8 s of the start. Spread between the first and last bot seeing each transition: round start p95 0.23 s (max 0.29 s), reveal max 0.12 s, game end max 0.17 s. 640 realtime messages for 8 transitions (80 per transition), under the 100/s Free limit as long as two transitions are not clicked within the same second.
 
+100 players (Dec 4, game "Stress 100 (Claude)", target 15 winners): 100 bots plus one real browser on the live site, 5 text rounds, undo, end. 0 errors. Every transition reached all 100 bots within 0.78 s (round start p95 at most 0.69 s, reveal max 0.26 s, game end max 0.04 s). 1200 realtime messages for 12 transitions (100 each), still at the 100/s limit, so leave a second between clicks. Found and fixed: phones showed the old player count for up to 15 s after a reveal (now refreshed on the reveal itself, checked on the live site). Host reveal checked at 1280x800 with 70 different answers: fits above the taskbar (compact layout above 12 answer groups).
+
 ## Click-testing officer + player in one browser
 
 Officer and player share browser storage on the same address, so use two origins: officer at `http://localhost:5173/admin`, player at `http://[::1]:5173/`. A private window works too. Test officer login: `TEST_OFFICER_EMAIL` / `TEST_OFFICER_PASSWORD` in `.env.local` (delete the account before the event).

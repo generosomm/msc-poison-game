@@ -272,7 +272,7 @@ select pg_temp.as_user(pg_temp.id('a1'));
 do $$ begin
   assert (select count(*) from public.answers where round_id = pg_temp.id('r1')) = 3, 'admin sees all answers';
   -- /host data: answered count now, no answer groups before the reveal
-  assert public.round_results(pg_temp.id('r1')) = '{"status": "open", "answered": 3, "eliminated": 0, "groups": []}'::jsonb,
+  assert public.round_results(pg_temp.id('r1')) = '{"status": "open", "answered": 3, "eliminated": 0, "no_answer": 0, "ruled_out": 0, "groups": []}'::jsonb,
     'round_results hides groups before reveal';
 end $$;
 insert into tc values ('before_close', pg_temp.games_writes());
@@ -291,9 +291,10 @@ begin
   assert (select alive_count = 1 and player_count = 4 from public.game_stats where game_id = pg_temp.id('game')), 'counts after reveal';
   assert (select revealed_answer = 'SDAO' from public.rounds where id = pg_temp.id('r1')), 'answer revealed';
   assert pg_temp.games_writes() - n = 1, 'reveal writes games once';
-  -- groups: poison always (shown as the official answer); singles and troll groups never
+  -- groups: every answer (poison first, shown as the official answer), troll groups only counted;
+  -- groups + ruled_out + no_answer = 4 players in the round
   assert public.round_results(pg_temp.id('r1')) =
-    '{"status": "revealed", "answered": 3, "eliminated": 3, "groups": [{"answer": "SDAO", "count": 1, "poison": true}]}'::jsonb,
+    '{"status": "revealed", "answered": 3, "eliminated": 3, "no_answer": 1, "ruled_out": 1, "groups": [{"answer": "SDAO", "count": 1, "poison": true}, {"answer": "Registrar", "count": 1, "poison": false}]}'::jsonb,
     'round_results after reveal';
   perform pg_temp.expect_error(format('select public.reveal_round(%L)', pg_temp.id('r1')), 'round_not_revealable');
 end $$;
