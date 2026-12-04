@@ -20,16 +20,29 @@ Remove one with `delete from public.admins where user_id = (select id from auth.
 
 ## Before the lobby opens
 
-1. Test data deleted (run in the Supabase SQL editor, in this order): `delete from auth.users where id in (select auth_uid from public.players where full_name like 'Stress Bot %');` then `delete from public.games where phase = 'ended';` (removes the test, rehearsal and stress games with their players and answers). Never run `npm run test:db` during the event. Test game "Test run (Claude)" ended/deleted, test officer `claude-test@msc-poison-game.test` deleted (Supabase > Authentication > Users), real game created, rounds loaded and checked by a second officer.
+1. **Clean out all test data** (before the lobby opens; dry-run Dec 4 in a rolled-back transaction: leaves 0 games, 0 players, 0 anonymous accounts, Merwin as the only officer). End any running test game first in `/admin`, then paste this whole block into Supabase > SQL Editor and run it once:
+
+   ```sql
+   -- 1. stress-bot accounts
+   delete from auth.users where id in (select auth_uid from public.players where full_name like 'Stress Bot %');
+   -- 2. every ended test game (cascades rounds, secrets, players, answers)
+   delete from public.games where phase = 'ended';
+   -- 3. leftover anonymous test accounts (ONLY before the lobby opens: real players are anonymous too)
+   delete from auth.users where is_anonymous;
+   -- 4. the test officer (its admins row goes with it)
+   delete from auth.users where email = 'claude-test@msc-poison-game.test';
+   ```
+
+   Then create the real game and have **one** officer paste the approved rounds (two people pasting = every round twice). A second officer checks the list. Never run `npm run test:db` during the event.
 2. All admins signed in. Host screen readable in a test screen share. **Share the `/host` window only, never the whole screen**: the admin panel shows every poison.
 3. Supabase project awake (open the dashboard that morning).
 
 ## Running the game (officer page `/admin`)
 
-1. **Host setup**: open `/host` in its own browser window and share **only that window** in Teams, with **Include computer sound** on. Click **Sound off** in the taskbar once so it says **Sound on**.
+1. **Host setup**: click **Open host screen (new window)** on the officer page; it opens `/host` in its own window (if the browser blocks popups it opens a tab: drag that tab out into its own window). Share **only that window** in Teams, never a window that also has the officer page in a tab, with **Include computer sound** on. Click **Sound off** in the taskbar once so it says **Sound on**.
 2. **Lobby**: pick a join time limit (10 min is plenty) and **Open lobby**. The host screen shows the QR code and names as people join. A rude or fake name: **Remove** in the player list.
 3. **Rounds**: paste the approved list into **Add rounds** (one line per round). The **Next round** box always shows the next one with its poison: pick the timer (text 20 s, cam 30 s) and **Start**. Starting the first round locks the lobby.
-4. **Text round**: watch **Answers**. "Poison" groups go out on the reveal by themselves. "Check" = contains the poison word or a plural: click **Out: counts as poison** if it should count. Rude or joke answers: **Out: troll**. When the timer ends, the button turns into **Reveal the poison** (2 s after zero).
+4. **Text round**: watch **Answers** and do all troll / check eliminations **before** you reveal (after the reveal the host bars are already drawn). "Poison" groups go out on the reveal by themselves. "Check" = contains the poison word or a plural: click **Out: counts as poison** if it should count. Rude or joke answers: **Out: troll**. When the timer ends, the button turns into **Reveal the poison** (2 s after zero).
 5. **Cam round**: **Reveal** after the timer, then cam officers search each name showing the poison and click **Out**. Clicked the wrong person? **Revive** is in the same spot.
 6. **Mistakes and lag**: **Revive** one player, or **Undo round** to bring back everyone out in that round. If everyone is out, the page says so: Undo and play another round.
 7. **Player changed phones or browsers**: **Reset device**, then they enter the same name on the new device (works even with the lobby locked).

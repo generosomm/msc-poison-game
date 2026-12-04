@@ -61,8 +61,19 @@ function ControlPanel({ email }: { email: string }) {
           Signed in as <strong>{email}</strong>
         </p>
         <div className="row">
-          <a className="button-link" href="/host" target="_blank" rel="noreferrer">
-            Open host screen
+          {/* Its own window, never a tab next to this page: Teams window-sharing shows the active tab,
+              and this page lists every poison. Falls back to a normal new tab if popups are blocked. */}
+          <a
+            className="button-link"
+            href="/host"
+            target="_blank"
+            rel="noreferrer"
+            onClick={(e) => {
+              const win = window.open('/host', 'msc-host', 'popup,width=1280,height=800')
+              if (win) e.preventDefault()
+            }}
+          >
+            Open host screen (new window)
           </a>
           <SignOut />
         </div>
