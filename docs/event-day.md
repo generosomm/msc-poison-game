@@ -57,9 +57,9 @@ Remove one with `delete from public.admins where user_id = (select id from auth.
 
 ## After the event (deadline: Jan 4, 2027, the 30-day promise in the privacy notice)
 
-1. Export the final roster CSV if winners need it for prizes.
-2. Delete game data: `delete from public.games;` (cascades to rounds, secrets, players, answers).
-3. Delete anonymous player accounts: `delete from auth.users where is_anonymous;` (deleting players does not remove these).
+1. Pick the certificate awards in the game report (**Awards**) and export the full report CSV, both before step 2 removes the answers.
+2. Delete everything except winners and final results: run the **Retention** SQL under "After the event: history and reports" below for each game. Never `delete from public.games` after the event: that deletes the winners and the reports too.
+3. Delete anonymous player accounts: `delete from auth.users where is_anonymous;` (the players table keeps winners' names; their link to the account just becomes empty).
 4. (Done Dec 4: the test officer account is deleted.)
 5. Restore the paused Supabase project **ojt-hunter** (dashboard > project > Restore).
 
@@ -83,6 +83,7 @@ One answer per round, typed in the site. No answer before the timer = eliminated
 
 - In `/admin`, open **Past games and reports** (bottom of the panel) and click the game. The report shows the winners, players left after each round, every round (poison, top answers, who went out) and every player's result.
 - Click **Export full report (CSV)** and keep the file: one row per player with their result and every answer.
+- **Awards** (in the report, for certificates): **Most unique answers** (rounds where nobody else gave the same answer) and **Crowd reader** (rounds where their answer was in the biggest group that was not the poison) are counted from revealed text rounds, trolls left out; tick **Winners only** to limit them to winners. For **Wittiest answer**, open the one-of-a-kind answers list and pick. The CSV has the counts as columns. Pick the awards before the 30-day cleanup deletes the answers.
 - Never run the cleanup SQL above after the event; it deletes ended games and their reports.
 - Retention (privacy notice, changed Dec 4): **keep winners' names and each game's final results; delete all other game data within 30 days** (by Jan 4, 2027). Before then:
   1. Export the full report CSV if you want it, then cut it down to the winners and the round results (delete the other players' rows and the answer columns), or delete the file.

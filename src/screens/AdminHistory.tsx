@@ -3,6 +3,7 @@ import { XpWindow } from '../components/XpWindow'
 import { downloadCsv } from '../lib/csv'
 import { friendlyError } from '../lib/errors'
 import {
+  awardLeaders,
   buildReport,
   loadPastGames,
   loadReport,
@@ -191,6 +192,8 @@ export function ReportView({ report, onBack, liveGame }: { report: Report; onBac
         </div>
       </fieldset>
 
+      <Awards report={report} />
+
       {rounds.length > 0 && <SurvivalChart report={report} />}
 
       <fieldset className="group">
@@ -204,6 +207,117 @@ export function ReportView({ report, onBack, liveGame }: { report: Report; onBac
 
       <PlayerResults report={report} />
     </XpWindow>
+  )
+}
+
+/** Certificate picks: two counted awards, plus every one-of-a-kind answer for choosing the wittiest. */
+function Awards({ report }: { report: Report }) {
+  const [winnersOnly, setWinnersOnly] = useState(false)
+  if (report.oneOfAKind.length === 0 && !report.players.some((r) => r.awards.crowd > 0)) {
+    return (
+      <fieldset className="group">
+        <legend>Awards</legend>
+        <p className="empty">No awards yet: they come from revealed text rounds with at least 3 answers.</p>
+      </fieldset>
+    )
+  }
+  const oneOfAKind = report.oneOfAKind
+    .map((g) => ({ ...g, entries: winnersOnly ? g.entries.filter((e) => e.player.status === 'alive') : g.entries }))
+    .filter((g) => g.entries.length > 0)
+  const total = oneOfAKind.reduce((n, g) => n + g.entries.length, 0)
+  // each player's one-of-a-kind answers, shown under Most unique so typos (bananna) are easy to spot
+  const uniqueBy = new Map<string, string[]>()
+  for (const g of report.oneOfAKind) for (const e of g.entries) uniqueBy.set(e.player.id, [...(uniqueBy.get(e.player.id) ?? []), e.raw])
+  return (
+    <fieldset className="group awards">
+      <legend>Awards</legend>
+      <p className="hint">
+        For certificates. Counted from revealed text rounds; answers from players ruled out as trolls do not count.
+      </p>
+      <label className="check">
+        <input type="checkbox" checked={winnersOnly} onChange={(e) => setWinnersOnly(e.target.checked)} /> Winners only
+      </label>
+      <div className="award-grid">
+        <AwardList
+          title="Most unique answers"
+          about="Rounds where nobody else gave the same answer. Typos count too, so check their answers before awarding."
+          leaders={awardLeaders(report.players, 'unique', winnersOnly)}
+          award="unique"
+          answers={uniqueBy}
+        />
+        <AwardList
+          title="Crowd reader"
+          about="Rounds where their answer was in the biggest group that was not the poison: close to the crowd, but safe."
+          leaders={awardLeaders(report.players, 'crowd', winnersOnly)}
+          award="crowd"
+        />
+      </div>
+      <details className="how-to one-of-a-kind">
+        <summary>
+          Wittiest answer: pick from the one-of-a-kind answers (<span className="tabular">{total}</span>)
+        </summary>
+        {oneOfAKind.length === 0 ? (
+          <p className="hint">None{winnersOnly ? ' from winners' : ''}.</p>
+        ) : (
+          oneOfAKind.map((g) => (
+            <div key={g.round.id} className="one-of-a-kind-round">
+              <p className="out-heading">
+                Round {g.round.number} · {g.round.category}
+              </p>
+              <ul>
+                {g.entries.map((e) => (
+                  <li key={e.player.id}>
+                    <strong>{e.raw}</strong> <span className="hint">· {e.player.full_name}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
+        )}
+      </details>
+      <p className="hint">The full report CSV has these counts as columns for every player.</p>
+    </fieldset>
+  )
+}
+
+function AwardList({
+  title,
+  about,
+  leaders,
+  award,
+  answers,
+}: {
+  title: string
+  about: string
+  leaders: Report['players']
+  award: 'unique' | 'crowd'
+  /** Optional: the answers behind each leader's count. */
+  answers?: Map<string, string[]>
+}) {
+  return (
+    <section className="award">
+      <h3>{title}</h3>
+      <p className="hint">{about}</p>
+      {leaders.length === 0 ? (
+        <p className="hint">Nobody yet.</p>
+      ) : (
+        <ol>
+          {leaders.map((r) => (
+            <li key={r.player.id}>
+              <strong>{r.player.full_name}</strong>
+              {r.winner && <span className="status alive">Winner</span>}{' '}
+              <span className="award-count">
+                <span className="tabular">
+                  {r.awards[award]} of {r.awards.answered}
+                </span>{' '}
+                <span className="hint">rounds</span>
+              </span>
+              {answers?.get(r.player.id) && <span className="award-answers">{answers.get(r.player.id)!.join(', ')}</span>}
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
   )
 }
 

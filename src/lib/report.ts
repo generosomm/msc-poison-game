@@ -26,11 +26,24 @@ export type PlayerResult = {
   survived: number
   result: string
   answers: Record<string, string>
+  /** Award counts over the revealed text rounds (see awardStats). */
+  awards: AwardStats
 }
+/**
+ * For certificates, over revealed text rounds (answers of players ruled out as trolls left out):
+ * answered = rounds they sent an answer in;
+ * unique   = rounds where nobody else gave the same answer (rounds with 3+ answers);
+ * crowd    = rounds where their answer was in the biggest group that was NOT the poison
+ *            (2+ players, only rounds that had a poison): they read the crowd and still dodged it.
+ */
+export type AwardStats = { answered: number; unique: number; crowd: number }
+/** One-of-a-kind answers of one round, for officers picking the wittiest. */
+export type OneOfAKind = { round: ReportRound; entries: { player: Player; raw: string }[] }
 export type Report = {
   game: Game
   rounds: RoundSummary[]
   players: PlayerResult[]
+  oneOfAKind: OneOfAKind[]
   winners: Player[]
   startPlayers: number
   outBeforeRounds: number
@@ -135,6 +148,43 @@ export function buildReport({ game, rounds, players }: RawReport): Report {
     }
   }
 
+  // awards: revealed text rounds only, without answers from players ruled out as trolls that round
+  const playerById = new Map(players.map((p) => [p.id, p]))
+  const stats = new Map<string, AwardStats>()
+  const statOf = (id: string) => {
+    const s = stats.get(id) ?? { answered: 0, unique: 0, crowd: 0 }
+    stats.set(id, s)
+    return s
+  }
+  const oneOfAKind: OneOfAKind[] = []
+  for (const r of sorted) {
+    if (r.mode !== 'text' || r.status !== 'revealed') continue
+    const outHere = out.filter((p) => p.eliminated_round_id === r.id)
+    const trolls = new Set(outHere.filter((p) => p.eliminated_reason === 'invalid').map((p) => p.id))
+    const poisonOut = new Set(outHere.filter((p) => p.eliminated_reason === 'poison').map((p) => p.id))
+    const poisonKeys = new Set(r.poisonKeys)
+    const answers = r.answers.filter((a) => !trolls.has(a.player_id) && playerById.has(a.player_id))
+    const groups = new Map<string, Answer[]>()
+    for (const a of answers) groups.set(a.normalized, [...(groups.get(a.normalized) ?? []), a])
+    const isPoison = (key: string, list: Answer[]) => poisonKeys.has(key) || list.some((a) => poisonOut.has(a.player_id))
+    const safe = [...groups].filter(([key, list]) => !isPoison(key, list))
+    const hadPoison = safe.length < groups.size
+    const topSafe = Math.max(0, ...safe.map(([, list]) => list.length))
+    const entries: OneOfAKind['entries'] = []
+    for (const [key, list] of groups) {
+      for (const a of list) {
+        const s = statOf(a.player_id)
+        s.answered++
+        if (list.length === 1 && answers.length >= 3) {
+          s.unique++
+          entries.push({ player: playerById.get(a.player_id)!, raw: a.raw })
+        }
+        if (hadPoison && topSafe >= 2 && list.length === topSafe && !isPoison(key, list)) s.crowd++
+      }
+    }
+    if (entries.length) oneOfAKind.push({ round: r, entries: entries.sort((x, y) => byName(x.player, y.player)) })
+  }
+
   const revealedCount = sorted.filter((r) => r.status === 'revealed').length
   const results: PlayerResult[] = players.map((p) => {
     const winner = p.status === 'alive'
@@ -149,6 +199,7 @@ export function buildReport({ game, rounds, players }: RawReport): Report {
       survived: winner ? revealedCount : (index ?? 0),
       result: winner ? 'Winner' : outRound ? `Out in round ${outRound}: ${reason}` : `Out before round 1: ${reason}`,
       answers: answersBy.get(p.id) ?? {},
+      awards: stats.get(p.id) ?? { answered: 0, unique: 0, crowd: 0 },
     }
   })
   results.sort(
@@ -163,6 +214,7 @@ export function buildReport({ game, rounds, players }: RawReport): Report {
     game,
     rounds: summaries,
     players: results,
+    oneOfAKind,
     winners: results.filter((r) => r.winner).map((r) => r.player),
     startPlayers: players.length - outBefore.length,
     outBeforeRounds: outBefore.length,
@@ -172,6 +224,22 @@ export function buildReport({ game, rounds, players }: RawReport): Report {
   }
 }
 
+/**
+ * Top players for one award: most rounds first, then the higher share of rounds answered
+ * (so a player who went out early is not buried), then name. Players with 0 are left out.
+ */
+export function awardLeaders(players: PlayerResult[], award: 'unique' | 'crowd', winnersOnly: boolean, limit = 5) {
+  return players
+    .filter((r) => r.awards[award] > 0 && (!winnersOnly || r.winner))
+    .sort(
+      (a, b) =>
+        b.awards[award] - a.awards[award] ||
+        b.awards[award] / b.awards.answered - a.awards[award] / a.awards.answered ||
+        a.player.full_name.localeCompare(b.player.full_name, undefined, { numeric: true }),
+    )
+    .slice(0, limit)
+}
+
 /** Full report as CSV rows: one row per player, one column per round with their answer. */
 export function reportCsvRows(report: Report): string[][] {
   const header = [
@@ -179,6 +247,9 @@ export function reportCsvRows(report: Report): string[][] {
     'Result',
     'Out in round',
     'Rounds survived',
+    'Unique answers',
+    'Crowd reader rounds',
+    'Text rounds answered',
     'Joined at',
     ...report.rounds.map((s) => `Round ${s.round.number}: ${s.round.category}`),
   ]
@@ -187,6 +258,9 @@ export function reportCsvRows(report: Report): string[][] {
     r.result,
     r.outRound ? String(r.outRound) : '',
     String(r.survived),
+    String(r.awards.unique),
+    String(r.awards.crowd),
+    String(r.awards.answered),
     new Date(r.player.joined_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' }),
     ...report.rounds.map((s) => {
       const stillIn = r.winner || (r.outRound !== null && r.outRound >= s.round.number)
