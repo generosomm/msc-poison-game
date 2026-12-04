@@ -16,9 +16,9 @@ function inlineCss(): Plugin {
       let source = String(html.source)
       for (const [file, chunk] of Object.entries(bundle)) {
         if (chunk.type !== 'asset' || !file.endsWith('.css')) continue
-        const tag = new RegExp(`<link rel="stylesheet"[^>]*href="/${file.replace(/[.]/g, '\.')}"[^>]*>`)
-        if (!tag.test(source)) continue
-        source = source.replace(tag, () => `<style>${String(chunk.source)}</style>`)
+        const tag = source.match(/<link rel="stylesheet"[^>]*>/g)?.find((t) => t.includes(`href="/${file}"`))
+        if (!tag) continue
+        source = source.split(tag).join(`<style>${String(chunk.source)}</style>`)
         delete bundle[file]
       }
       html.source = source
