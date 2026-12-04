@@ -139,6 +139,22 @@ do $$ begin
   assert (select updated_at = now() from public.games where id = pg_temp.id('game')), 'set_lobby moves updated_at';
 end $$;
 insert into tc values ('lobby', pg_temp.games_writes());
+-- Target number of winners: one games write, range checked
+do $$
+declare n bigint := pg_temp.games_writes();
+begin
+  assert (public.set_target_winners(pg_temp.id('game'), 5)).target_winners = 5, 'target set';
+  assert pg_temp.games_writes() - n = 1, 'set_target_winners writes games once';
+  perform pg_temp.expect_error(format('select public.set_target_winners(%L, 0)', pg_temp.id('game')), 'invalid_target');
+  perform pg_temp.expect_error(format('select public.set_target_winners(%L, 101)', pg_temp.id('game')), 'invalid_target');
+  assert (public.set_target_winners(pg_temp.id('game'), null)).target_winners is null, 'target cleared';
+end $$;
+update tc set cnt = pg_temp.games_writes() where k = 'lobby';
+reset role;
+select pg_temp.as_user(pg_temp.id('b1'));
+do $$ begin
+  perform pg_temp.expect_error(format('select public.set_target_winners(%L, 3)', pg_temp.id('game')), 'forbidden');
+end $$;
 reset role;
 
 -- Joining
@@ -197,7 +213,7 @@ reset role;
 
 select pg_temp.as_user(pg_temp.id('b1'));
 do $$ begin
-  assert (select count(*) from public.rounds) = 0, 'draft round hidden from players';
+  assert (select count(*) from public.rounds where game_id = pg_temp.id('game')) = 0, 'draft round hidden from players';
   perform pg_temp.expect_error(format('select public.submit_answer(%L, ''x'')', pg_temp.id('r1')), 'round_not_open');
 end $$;
 reset role;
@@ -224,7 +240,7 @@ select pg_temp.as_user(pg_temp.id('b1'));
 do $$ begin
   assert public.submit_answer(pg_temp.id('r1'), 'SDAO!') = 'sdao', 'submit returns normalized';
   perform pg_temp.expect_error(format('select public.submit_answer(%L, ''other'')', pg_temp.id('r1')), 'already_submitted');
-  assert (select count(*) from public.rounds) = 1, 'open round visible';
+  assert (select count(*) from public.rounds where game_id = pg_temp.id('game')) = 1, 'open round visible';
   assert (select count(*) from public.round_secrets) = 0, 'secret hidden from player';
   assert (select revealed_answer from public.rounds where id = pg_temp.id('r1')) is null, 'no answer before reveal';
 end $$;

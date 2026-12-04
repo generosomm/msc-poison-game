@@ -5,6 +5,7 @@ export type Game = {
   lobby_open: boolean
   join_deadline: string | null
   current_round_id: string | null
+  target_winners: number | null
   created_at: string
   updated_at: string
 }

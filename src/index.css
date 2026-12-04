@@ -961,3 +961,24 @@ tr.current {
     }
   }
 }
+
+/* target number of winners */
+input.narrow {
+  flex: 0 0 96px !important;
+  width: 96px;
+}
+
+.target-reached {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px solid #7fb069;
+  background: #eef8e9;
+  font-weight: 700;
+}
+
+.host-final {
+  margin: 4px 0 0;
+  font-size: clamp(1.75rem, 4vw, 3rem);
+  font-weight: 700;
+  color: var(--start-green);
+}

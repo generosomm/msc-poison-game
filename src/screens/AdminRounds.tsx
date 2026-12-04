@@ -25,8 +25,17 @@ export function RoundsPanel({
   const running = current && (current.status === 'open' || current.status === 'closed') ? current : null
   const nextDraft = rounds.find((r) => r.status === 'draft') ?? null
 
+  const alive = players.filter((p) => p.status === 'alive').length
+  const target = game.target_winners
   return (
     <>
+      {target && !running && current?.status === 'revealed' && alive > 0 && alive <= target && (
+        <p className="target-reached" role="status">
+          {alive === target
+            ? `Target reached: ${alive} ${alive === 1 ? 'player is' : 'players are'} left. End the game to crown them, or keep playing.`
+            : `Only ${alive} left, fewer than the target of ${target}. End the game with ${alive} ${alive === 1 ? 'winner' : 'winners'}, or undo the last round and play another.`}
+        </p>
+      )}
       {running ? (
         <RunningRound round={running} players={players} onChange={reload} />
       ) : (

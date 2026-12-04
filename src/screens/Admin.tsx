@@ -163,7 +163,8 @@ function ActiveGame({ game, onChange }: { game: Game; onChange: () => void }) {
   const outReason = current?.mode === 'cam' ? 'cam' : 'manual'
   return (
     <>
-      <GameControls game={game} players={players} onChange={onChange} />
+      {/* remount when another officer changes the target, so the input shows the saved value */}
+      <GameControls key={game.target_winners ?? 'none'} game={game} players={players} onChange={onChange} />
       <RoundsPanel game={game} players={players} rounds={rounds} reload={reload} />
       <Roster title={game.title} players={players} outReason={outReason} />
     </>
@@ -174,6 +175,7 @@ function GameControls({ game, players, onChange }: { game: Game; players: Player
   const { busy, error, run } = useAction()
   const now = useServerNow()
   const [minutes, setMinutes] = useState(10)
+  const [target, setTarget] = useState(game.target_winners?.toString() ?? '')
   const deadline = game.join_deadline ? Date.parse(game.join_deadline) : null
   const joinable = game.phase === 'lobby' && game.lobby_open && (deadline === null || now < deadline)
 
@@ -194,6 +196,10 @@ function GameControls({ game, players, onChange }: { game: Game; players: Player
   }
   async function lockLobby() {
     if (await run('set_lobby', { p_game_id: game.id, p_open: false, p_deadline: null })) onChange()
+  }
+  async function saveTarget(value: string) {
+    const n = value.trim() === '' ? null : Number(value)
+    if (await run('set_target_winners', { p_game_id: game.id, p_target: n })) onChange()
   }
   async function endGame() {
     if (await run('end_game', { p_game_id: game.id })) onChange()
@@ -234,6 +240,32 @@ function GameControls({ game, players, onChange }: { game: Game; players: Player
           </button>
         </div>
       )}
+      <div className="row">
+        <label htmlFor="target-winners">Number of winners</label>
+        <input
+          id="target-winners"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={100}
+          placeholder="not set"
+          className="narrow"
+          value={target}
+          onChange={(e) => setTarget(e.target.value)}
+        />
+        <button
+          type="button"
+          disabled={busy || target === (game.target_winners?.toString() ?? '')}
+          onClick={() => saveTarget(target)}
+        >
+          {target.trim() === '' && game.target_winners ? 'Clear target' : 'Set'}
+        </button>
+        <span className="hint">
+          {game.target_winners
+            ? `Playing until ${game.target_winners} ${game.target_winners === 1 ? 'player is' : 'players are'} left. You end the game yourself.`
+            : 'Optional. Players and the host screen see it.'}
+        </span>
+      </div>
       <div className="row end">
         <ConfirmButton className="danger" disabled={busy} confirmLabel="End now? Alive players win" onConfirm={endGame}>
           End game

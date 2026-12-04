@@ -180,7 +180,11 @@ function HostRound({ game, round, players }: { game: Game; round: Round; players
                 </>
               )}
               <span className="tabular">{alive}</span> still alive
+              {game.target_winners && ` · top ${game.target_winners} win`}
             </p>
+            {game.target_winners && alive > 0 && alive <= game.target_winners && (
+              <p className="host-final">We have our final {alive}!</p>
+            )}
             {round.mode === 'text' && results && results.groups.length > 0 && (
               <ul className="answer-bars" aria-label="Most common answers">
                 {results.groups.map((g) => (
@@ -209,6 +213,7 @@ function HostRound({ game, round, players }: { game: Game; round: Round; players
                   <span className="tabular">{alive}</span> {alive === 1 ? 'player' : 'players'} still alive
                 </>
               )}
+              {game.target_winners && !timeUp && ` · top ${game.target_winners} win`}
               {timeUp && ' · revealing soon…'}
             </p>
           </>

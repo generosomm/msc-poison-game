@@ -25,6 +25,7 @@ const MESSAGES: Record<string, string> = {
   other_round_running: 'Another round is still running. Reveal it first.',
   invalid_duration: 'Pick a timer between 5 and 300 seconds.',
   invalid_poison: 'Each round needs a poison answer with letters or numbers.',
+  invalid_target: 'Pick a number of winners from 1 to 100, or leave it empty.',
   invalid_reason: 'Unknown elimination reason.',
 }
 

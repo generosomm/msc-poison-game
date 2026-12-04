@@ -206,13 +206,13 @@ function Joined({ game, player }: { game: Game; player: PlayerRow }) {
           </>
         )}
       </p>
-      <HowToPlay />
+      <HowToPlay target={game.target_winners} />
       <p className="hint">Keep this page open. If you switch apps, it catches up when you come back.</p>
     </XpWindow>
   )
 }
 
-function HowToPlay() {
+function HowToPlay({ target }: { target: number | null }) {
   return (
     <details className="how-to">
       <summary>How to play</summary>
@@ -221,7 +221,11 @@ function HowToPlay() {
         <li>One answer is the secret poison. If yours matches it, you are out.</li>
         <li>No answer in time also means you are out.</li>
         <li>In camera rounds, show your answer on camera instead. Officers check the call.</li>
-        <li>The last players standing win.</li>
+        <li>
+          {target
+            ? `The last ${target} ${target === 1 ? 'player' : 'players'} standing win.`
+            : 'The last players standing win.'}
+        </li>
       </ol>
     </details>
   )
@@ -303,7 +307,8 @@ function RoundScreen({
               {alive !== null && (
                 <>
                   {' '}
-                  <span className="tabular">{alive}</span> {alive === 1 ? 'player is' : 'players are'} still in.
+                  <span className="tabular">{alive}</span> {alive === 1 ? 'player is' : 'players are'} still in
+                  {game.target_winners ? `; the last ${game.target_winners} win` : ''}.
                 </>
               )}
             </p>
