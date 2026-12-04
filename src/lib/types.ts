@@ -31,6 +31,9 @@ export type Player = {
   joined_at: string
 }
 
+/** How many players a round should take out: narrow = more (few likely answers), broad = fewer. */
+export type Level = 'narrow' | 'medium' | 'broad'
+
 export type Round = {
   id: string
   game_id: string
@@ -41,6 +44,7 @@ export type Round = {
   started_at: string | null
   ends_at: string | null
   revealed_answer: string | null
+  level: Level | null
 }
 
 /** Officer view of a round: the round plus its secret (RLS: officers only). */

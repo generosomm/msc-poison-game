@@ -218,6 +218,34 @@ do $$ begin
 end $$;
 reset role;
 
+-- Round levels (narrow / medium / broad) and ready-made rounds
+select pg_temp.as_user(pg_temp.id('a1'));
+insert into t select 'rl', (public.create_round(pg_temp.id('game'), 'text', 'Level test round', null, '{}', 'narrow')).id;
+do $$ begin
+  assert (select level from public.rounds where id = pg_temp.id('rl')) = 'narrow', 'create_round stores the level';
+  assert (select level from public.rounds where id = pg_temp.id('r1')) is null, 'level is optional';
+  perform pg_temp.expect_error(format('select public.create_round(%L, ''text'', ''X'', null, ''{}'', ''hard'')', pg_temp.id('game')), 'invalid_level');
+  perform public.set_round_level(pg_temp.id('rl'), 'broad');
+  assert (select level from public.rounds where id = pg_temp.id('rl')) = 'broad', 'set_round_level changes a draft';
+  perform public.set_round_level(pg_temp.id('rl'), null);
+  assert (select level from public.rounds where id = pg_temp.id('rl')) is null, 'set_round_level clears the level';
+  perform pg_temp.expect_error(format('select public.set_round_level(%L, ''hard'')', pg_temp.id('rl')), 'invalid_level');
+  perform public.delete_round(pg_temp.id('rl')); -- later rounds keep their numbers
+end $$;
+reset role;
+insert into public.round_presets (level, category) values ('narrow', 'Test preset');
+select pg_temp.as_user(pg_temp.id('a1'));
+do $$ begin
+  assert (select count(*) from public.round_presets where category = 'Test preset') = 1, 'officers read presets';
+end $$;
+reset role;
+select pg_temp.as_user(pg_temp.id('b1'));
+do $$ begin
+  assert (select count(*) from public.round_presets) = 0, 'players cannot read presets';
+  perform pg_temp.expect_error(format('select public.set_round_level(%L, ''narrow'')', pg_temp.id('r1')), 'forbidden');
+end $$;
+reset role;
+
 -- Start round 1: lobby locks
 select pg_temp.as_user(pg_temp.id('a1'));
 -- timer: 5 to 600 seconds
@@ -410,6 +438,9 @@ do $$ begin
   perform pg_temp.expect_error(format('select public.create_round(%L, ''cam'', ''Pet'', null)', pg_temp.id('game')), 'invalid_poison');
 end $$;
 select public.start_round(pg_temp.id('r6'), 10);
+do $$ begin
+  perform pg_temp.expect_error(format('select public.set_round_level(%L, ''narrow'')', pg_temp.id('r6')), 'round_not_draft');
+end $$;
 reset role;
 select pg_temp.as_user(pg_temp.id('b1'));
 select public.submit_answer(pg_temp.id('r6'), 'Coke');

@@ -73,6 +73,7 @@ function fakeReport(long: boolean) {
       game_id: 'g',
       number: n,
       mode: cam ? 'cam' : 'text',
+      level: null,
       category: long && n === 2 ? 'Something you would bring to a beach outing with your blockmates' : cam ? 'Gadget' : 'Fruit',
       status: 'revealed',
       started_at: at(n * 5),
@@ -97,12 +98,13 @@ export function Gallery() {
       status: i < 3 ? 'eliminated' : 'alive', eliminated_reason: i < 3 ? 'poison' : null,
       eliminated_round_id: i < 3 ? 'r2' : null, eliminated_at: null, joined_at: new Date(NOW).toISOString(),
     }))
-    const mk = (n: number, status: Round['status'], category: string, mode: Round['mode'] = 'text'): RoundWithSecret => ({
-      id: `r${n}`, game_id: 'g', number: n, mode, category, status, started_at: null, ends_at: null,
+    const mk = (n: number, status: Round['status'], category: string, mode: Round['mode'] = 'text', level: Round['level'] = null): RoundWithSecret => ({
+      id: `r${n}`, game_id: 'g', number: n, mode, category, status, level, started_at: null, ends_at: null,
       revealed_answer: status === 'revealed' ? 'mango' : null, round_secrets: mode === 'cam' ? { poison: 'Guitar', poison_keys: ['guitar'] } : null,
     })
-    const rs = [mk(1, 'revealed', 'A Netflix series'), mk(2, 'revealed', 'A fruit'), mk(3, 'draft', 'An NU Laguna office you have been to'),
-      mk(4, 'draft', 'A number from 1 to 10'), mk(5, 'draft', 'Musical instrument', 'cam'), mk(6, 'draft', 'A color in the Microsoft logo')]
+    const rs = [mk(1, 'revealed', 'A TV show'), mk(2, 'revealed', 'A drink'), mk(3, 'draft', 'A campus building', 'text', 'medium'),
+      mk(4, 'draft', 'A number from 1 to 5', 'text', 'narrow'), mk(5, 'draft', 'Musical instrument', 'cam'), mk(6, 'draft', 'A primary color', 'text', 'narrow'),
+      mk(7, 'draft', 'A movie', 'text', 'broad'), mk(8, 'draft', 'Something you would see at a beach outing with your blockmates', 'text', 'broad')]
     const g: Game = { id: 'g', title: 'MSC Poison Game', phase: 'playing', lobby_open: false, join_deadline: null, current_round_id: 'r2', target_winners: 5, created_at: new Date(NOW).toISOString(), updated_at: new Date(NOW).toISOString() }
     return (
       <XpWindow title="Officer Control Panel" wide>
@@ -149,6 +151,7 @@ export function Gallery() {
     started_at: iso(-10_000),
     ends_at: iso(s === 'urgent' ? 4_000 : 110_000),
     revealed_answer: poison,
+    level: null,
   }
   const noop = () => {}
   const screen =

@@ -1,10 +1,40 @@
-import { type FormEvent, useMemo, useRef, useState } from 'react'
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { formatCountdown, useServerNow } from '../lib/clock'
 import { useAnswers } from '../lib/live'
 import { parseRounds } from '../lib/rounds'
-import type { Answer, Game, Player, Round, RoundWithSecret } from '../lib/types'
+import { supabase } from '../lib/supabase'
+import type { Answer, Game, Level, Player, Round, RoundWithSecret } from '../lib/types'
 import { useAction } from '../lib/useAction'
+
+/** Round levels, in the order officers see them. */
+const LEVELS: { key: Level; label: string }[] = [
+  { key: 'narrow', label: 'Narrow' },
+  { key: 'medium', label: 'Medium' },
+  { key: 'broad', label: 'Broad' },
+]
+const LEVEL_LABEL: Record<Level, string> = { narrow: 'Narrow', medium: 'Medium', broad: 'Broad' }
+
+/** A ready-made round from round_presets (officers only; the list is kept out of the site's code). */
+type Preset = { level: Level; mode: 'text' | 'cam'; category: string; poison: string | null }
+
+function usePresets() {
+  const [presets, setPresets] = useState<Preset[]>([])
+  useEffect(() => {
+    let live = true
+    supabase
+      .from('round_presets')
+      .select('level, mode, category, poison')
+      .order('position')
+      .then(({ data }) => {
+        if (live && data) setPresets(data as Preset[])
+      })
+    return () => {
+      live = false
+    }
+  }, [])
+  return presets
+}
 
 const SECONDS = [10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 300, 600]
 const MAX_SECONDS = 600 // the server accepts 5 to 600 seconds
@@ -59,7 +89,7 @@ export function RoundsPanel({
         </>
       )}
       <RoundList rounds={rounds} currentId={game.current_round_id} onChange={reload} />
-      <AddRounds gameId={game.id} onChange={reload} />
+      <AddRounds gameId={game.id} rounds={rounds} onChange={reload} />
     </>
   )
 }
@@ -110,20 +140,10 @@ function NextRound({
     <fieldset className="group next-round">
       <legend>Next round</legend>
       {pace && <PaceNote pace={pace} alive={alive} target={target} />}
-      {drafts.length > 1 && (
-        <div className="row">
-          <label htmlFor="next-pick">Play next</label>
-          <select id="next-pick" value={round.id} onChange={(e) => setPickedId(e.target.value)}>
-            {drafts.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.number}. {d.mode === 'cam' ? 'Cam' : 'Text'}: {d.category}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
+      {drafts.length > 1 && <PlayNext drafts={drafts} pickedId={round.id} onPick={setPickedId} />}
       <p className="round-title">
         Round {round.number} · <span className={`mode mode-${round.mode}`}>{round.mode === 'cam' ? 'Cam' : 'Text'}</span>{' '}
+        {round.level && <span className={`level level-${round.level}`}>{LEVEL_LABEL[round.level]}</span>}{' '}
         · <strong>{round.category}</strong>
       </p>
       <p className="secret">
@@ -171,13 +191,54 @@ function NextRound({
       </div>
       <p className="hint">
         Starting locks the lobby. Players see the category and the timer right away.
-        {drafts.length > 1 && ' Pick any queued round above: a broad category if too many are going out, a narrow one if nobody is.'}
+        {drafts.length > 1 &&
+          ' Pick any queued round above. Narrow: few likely answers, so more players go out. Broad: many answers, so fewer go out.'}
       </p>
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
+    </fieldset>
+  )
+}
+
+/** Queued rounds in one short dropdown per level, so officers find a narrow or broad one fast. */
+function PlayNext({
+  drafts,
+  pickedId,
+  onPick,
+}: {
+  drafts: RoundWithSecret[]
+  pickedId: string
+  onPick: (id: string) => void
+}) {
+  const groups = [
+    ...LEVELS.map((l) => ({ key: l.key as string, label: l.label, items: drafts.filter((d) => d.level === l.key) })),
+    { key: 'none', label: 'No level', items: drafts.filter((d) => !d.level) },
+  ].filter((g) => g.items.length > 0)
+  return (
+    <fieldset className="play-next">
+      <legend>Play next</legend>
+      {groups.map((g) => {
+        const holds = g.items.some((d) => d.id === pickedId)
+        return (
+          <div key={g.key} className={holds ? 'play-next-group picked' : 'play-next-group'}>
+            <label htmlFor={`next-${g.key}`}>
+              {g.label} (<span className="tabular">{g.items.length}</span>)
+            </label>
+            <select id={`next-${g.key}`} value={holds ? pickedId : ''} onChange={(e) => e.target.value && onPick(e.target.value)}>
+              {!holds && <option value="">Pick one…</option>}
+              {g.items.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.number}. {d.mode === 'cam' ? 'Cam: ' : ''}
+                  {d.category}
+                </option>
+              ))}
+            </select>
+          </div>
+        )
+      })}
     </fieldset>
   )
 }
@@ -198,9 +259,9 @@ function PaceNote({
     toGo !== null && toGo <= 0
       ? null
       : share < 0.1
-        ? 'Few went out: try a narrower category (only a few likely answers, like a number from 1 to 10).'
+        ? 'Few went out: pick a Narrow round next (only a few likely answers, like a number from 1 to 10).'
         : share > 0.5
-          ? 'Many went out: try a broader category so the game lasts.'
+          ? 'Many went out: pick a Broad round next so the game lasts.'
           : null
   return (
     <p className="pace-note" role="status">
@@ -635,6 +696,9 @@ function RoundList({
   async function remove(id: string) {
     if (await run('delete_round', { p_round_id: id })) onChange()
   }
+  async function setLevel(id: string, level: Level | null) {
+    if (await run('set_round_level', { p_round_id: id, p_level: level })) onChange()
+  }
   return (
     <fieldset className="group">
       <legend>
@@ -652,6 +716,7 @@ function RoundList({
               <th scope="col">#</th>
               <th scope="col">Mode</th>
               <th scope="col">Category</th>
+              <th scope="col">Level</th>
               <th scope="col">Poison</th>
               <th scope="col">Status</th>
               <th scope="col">
@@ -665,6 +730,28 @@ function RoundList({
                 <td className="tabular">{r.number}</td>
                 <td>{r.mode === 'cam' ? 'Cam' : 'Text'}</td>
                 <td>{r.category}</td>
+                <td>
+                  {r.status === 'draft' ? (
+                    <select
+                      className="level-select"
+                      aria-label={`Level of round ${r.number}`}
+                      disabled={busy}
+                      value={r.level ?? ''}
+                      onChange={(e) => setLevel(r.id, (e.target.value || null) as Level | null)}
+                    >
+                      <option value="">No level</option>
+                      {LEVELS.map((l) => (
+                        <option key={l.key} value={l.key}>
+                          {l.label}
+                        </option>
+                      ))}
+                    </select>
+                  ) : r.level ? (
+                    LEVEL_LABEL[r.level]
+                  ) : (
+                    <span className="hint">none</span>
+                  )}
+                </td>
                 <td>
                   {poisonLabel(r)}
                   {r.round_secrets && r.round_secrets.poison_keys.length > 1 && (
@@ -688,12 +775,19 @@ function RoundList({
   )
 }
 
-function AddRounds({ gameId, onChange }: { gameId: string; onChange: () => void }) {
+function AddRounds({ gameId, rounds, onChange }: { gameId: string; rounds: RoundWithSecret[]; onChange: () => void }) {
   const [bulk, setBulk] = useState(false)
+  const presets = usePresets()
+  // ready-made rounds this game does not have yet (same category, any case)
+  const unused = useMemo(() => {
+    const have = new Set(rounds.map((r) => r.category.trim().toLowerCase()))
+    return presets.filter((p) => !have.has(p.category.trim().toLowerCase()))
+  }, [presets, rounds])
   return (
     <fieldset className="group">
       <legend>Add rounds</legend>
-      <QuickRound gameId={gameId} onChange={onChange} />
+      {presets.length > 0 && <ReadyMade gameId={gameId} unused={unused} onChange={onChange} />}
+      <QuickRound gameId={gameId} unused={unused} onChange={onChange} />
       <div className="row bulk-toggle">
         <button type="button" className="small" aria-expanded={bulk} aria-controls="bulk-rounds" onClick={() => setBulk(!bulk)}>
           {bulk ? 'Hide bulk add' : 'Bulk add (paste many rounds)'}
@@ -704,10 +798,75 @@ function AddRounds({ gameId, onChange }: { gameId: string; onChange: () => void 
   )
 }
 
-/** One round at a time: pick the type, type the category, press Enter. The type stays for the next one. */
-function QuickRound({ gameId, onChange }: { gameId: string; onChange: () => void }) {
+/** The ready-made list: add a whole level (or all of it) in one go. Skips categories this game already has. */
+function ReadyMade({ gameId, unused, onChange }: { gameId: string; unused: Preset[]; onChange: () => void }) {
+  const { busy, error, setError, run } = useAction()
+  const [progress, setProgress] = useState<string | null>(null)
+
+  async function add(list: Preset[]) {
+    setError(null)
+    let done = 0
+    for (const p of list) {
+      setProgress(`Adding ${done + 1} of ${list.length}…`)
+      const ok = await run('create_round', {
+        p_game_id: gameId,
+        p_mode: p.mode,
+        p_category: p.category,
+        p_poison: p.poison,
+        p_aliases: [],
+        p_level: p.level,
+      })
+      if (!ok) break
+      done++
+    }
+    setProgress(done ? `Added ${done} ready-made round${done === 1 ? '' : 's'}.` : null)
+    onChange()
+  }
+
+  const byLevel = LEVELS.map((l) => ({ ...l, items: unused.filter((p) => p.level === l.key) }))
+  return (
+    <div className="ready-made">
+      <p className="ready-made-title">Ready-made rounds</p>
+      {unused.length === 0 ? (
+        <p className="hint">All ready-made rounds are already in this game.</p>
+      ) : (
+        <div className="row">
+          {byLevel.map(
+            (l) =>
+              l.items.length > 0 && (
+                <ConfirmButton
+                  key={l.key}
+                  disabled={busy}
+                  confirmLabel={`Add ${l.items.length} ${l.label.toLowerCase()}?`}
+                  onConfirm={() => add(l.items)}
+                >
+                  {l.label} ({l.items.length})
+                </ConfirmButton>
+              ),
+          )}
+          <ConfirmButton disabled={busy} confirmLabel={`Add all ${unused.length}?`} onConfirm={() => add(unused)}>
+            All ({unused.length})
+          </ConfirmButton>
+          {progress && <span role="status">{progress}</span>}
+        </div>
+      )}
+      <p className="hint">Adds them as queued rounds with their level. Delete or change any of them below.</p>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** One round at a time: pick the type and level, type the category (or pick a suggestion), press Enter.
+ *  Type and level stay for the next one. */
+function QuickRound({ gameId, unused, onChange }: { gameId: string; unused: Preset[]; onChange: () => void }) {
   const { busy, error, setError, run } = useAction()
   const [mode, setMode] = useState<'text' | 'cam'>('text')
+  const [level, setLevel] = useState<Level | ''>('medium')
+  const suggestions = unused.filter((p) => p.mode === mode && (level === '' || p.level === level))
   const [category, setCategory] = useState('')
   const [poison, setPoison] = useState('')
   const [added, setAdded] = useState<string | null>(null)
@@ -724,9 +883,10 @@ function QuickRound({ gameId, onChange }: { gameId: string; onChange: () => void
       p_category: category.trim(),
       p_poison: mode === 'cam' ? poison.trim() : null,
       p_aliases: [],
+      p_level: level || null,
     })
     if (!ok) return
-    setAdded(`Added: ${mode === 'cam' ? 'Camera' : 'Text'} round, ${category.trim()}.`)
+    setAdded(`Added: ${level ? `${LEVEL_LABEL[level]} ` : ''}${mode === 'cam' ? 'camera' : 'text'} round, ${category.trim()}.`)
     setCategory('')
     setPoison('')
     onChange()
@@ -754,12 +914,20 @@ function QuickRound({ gameId, onChange }: { gameId: string; onChange: () => void
           ? 'Players type an answer. The most common answer becomes the poison; you pick it at the reveal.'
           : 'Players show an item on camera. Anyone showing the poison item is out.'}
       </p>
+      <label htmlFor="quick-level">Level</label>
+      <select id="quick-level" value={level} onChange={(e) => setLevel(e.target.value as Level | '')}>
+        <option value="narrow">Narrow: few likely answers, more players go out</option>
+        <option value="medium">Medium</option>
+        <option value="broad">Broad: many answers, fewer players go out</option>
+        <option value="">No level</option>
+      </select>
       <label htmlFor="quick-category">Category</label>
       <input
         id="quick-category"
         ref={categoryRef}
         maxLength={80}
         autoComplete="off"
+        list={suggestions.length ? 'quick-suggestions' : undefined}
         placeholder={mode === 'text' ? 'e.g. Fruit' : 'e.g. Musical instrument'}
         value={category}
         onChange={(e) => {
@@ -767,6 +935,19 @@ function QuickRound({ gameId, onChange }: { gameId: string; onChange: () => void
           setAdded(null)
         }}
       />
+      {suggestions.length > 0 && (
+        <>
+          <datalist id="quick-suggestions">
+            {suggestions.map((p) => (
+              <option key={p.category} value={p.category} />
+            ))}
+          </datalist>
+          <p className="hint">
+            Start typing or press ↓ in the box to pick from <span className="tabular">{suggestions.length}</span> ready-made
+            {level ? ` ${LEVEL_LABEL[level].toLowerCase()}` : ''} categories, or type your own.
+          </p>
+        </>
+      )}
       {mode === 'cam' && (
         <>
           <label htmlFor="quick-poison">Poison item (players showing this are out)</label>
@@ -804,7 +985,8 @@ function BulkRounds({ gameId, onChange }: { gameId: string; onChange: () => void
   const { busy, error, setError, run } = useAction()
   const [text, setText] = useState('')
   const [progress, setProgress] = useState<string | null>(null)
-  const parsed = useMemo(() => parseRounds(text), [text])
+  const [level, setLevel] = useState<Level | ''>('')
+  const parsed = useMemo(() => parseRounds(text, level || null), [text, level])
 
   async function add() {
     setError(null)
@@ -817,6 +999,7 @@ function BulkRounds({ gameId, onChange }: { gameId: string; onChange: () => void
         p_category: r.category,
         p_poison: r.poison || null,
         p_aliases: r.aliases,
+        p_level: r.level,
       })
       if (!ok) break
       done++
@@ -830,9 +1013,20 @@ function BulkRounds({ gameId, onChange }: { gameId: string; onChange: () => void
     <div id="bulk-rounds" className="bulk-rounds">
       <label htmlFor="round-paste">
         One round per line. Text round: <code>text | category</code> (the most common answer becomes the poison;
-        you pick it at the reveal). Camera round: <code>cam | category | poison item</code>. You can paste straight
-        from a sheet.
+        you pick it at the reveal). Camera round: <code>cam | category | poison item</code>. Put a level first to
+        group it: <code>narrow | text | A planet</code>. You can paste straight from a sheet.
       </label>
+      <div className="row">
+        <label htmlFor="bulk-level">Level for lines without one</label>
+        <select id="bulk-level" value={level} onChange={(e) => setLevel(e.target.value as Level | '')}>
+          <option value="">No level</option>
+          {LEVELS.map((l) => (
+            <option key={l.key} value={l.key}>
+              {l.label}
+            </option>
+          ))}
+        </select>
+      </div>
       <textarea
         id="round-paste"
         rows={5}
