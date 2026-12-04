@@ -35,3 +35,20 @@ export function useOfficer(session: Session | null) {
   if (!check || check.userId !== userId) return 'checking' as const
   return check.isOfficer ? ('yes' as const) : ('no' as const)
 }
+
+/**
+ * The signed-in user's email as the server has it now. The saved session can
+ * hold an older copy (e.g. after an officer email was renamed) until its next
+ * refresh, so ask the server once.
+ */
+export function useCurrentEmail(session: Session | null) {
+  const userId = session?.user.id ?? null
+  const [fresh, setFresh] = useState<{ userId: string; email: string } | null>(null)
+  useEffect(() => {
+    if (!userId) return
+    supabase.auth.getUser().then(({ data }) => {
+      if (data.user?.email) setFresh({ userId, email: data.user.email })
+    })
+  }, [userId])
+  return fresh && fresh.userId === userId ? fresh.email : (session?.user.email ?? '')
+}

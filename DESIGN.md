@@ -30,6 +30,10 @@ Contrast must be measured once built; the XP palette is not assumed to pass.
 - **Host (1920x1080 screen share)**: category huge, countdown huge, alive count, reveal animation, survivors list at the end. Readable when Teams shrinks it.
 - **Admin (laptop)**: dense but clear: roster with search, grouped answers with counts and Eliminate buttons, round controls, Revive/Undo with confirm.
 
+## Sound (added Dec 4)
+
+All sound is synthesized with Web Audio in `src/lib/sound.ts`: no audio files. Effects are short and quiet (join chime, lock-in click, round start, last-5-second tick, survive lift, falling "error" when out, win fanfare, host reveal chord). Players opt in on the join form ("Play game sounds", ticked by default) and can mute any time with the speaker button in every window's title bar. Lobby music is an original four-chord loop, opt-in on phones and on the host taskbar, lobby only, paused while a phone page is hidden. Icons are drawn SVG (`src/components/Icon.tsx`), never text symbols.
+
 ## Rules
 
 - Inspired by XP, not copied: no Microsoft logos, no Bliss wallpaper photo, no XP sound files. CSS-drawn chrome and our own illustrations. Consider the MIT-licensed `XP.css` for window chrome after checking its license file.

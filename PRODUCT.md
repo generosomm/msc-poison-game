@@ -40,7 +40,7 @@ Players never see the poison before reveal, never see other players' answers, an
 
 ## Not in MVP
 
-Team mode, open mic / speech-to-text, AI camera detection, Chrome extension, sound effects, scoring/leaderboards, accounts for players. Revisit after the event.
+Team mode, open mic / speech-to-text, AI camera detection, Chrome extension, scoring/leaderboards, accounts for players. (Sound effects and lobby music were added Dec 4: synthesized in the browser, opt-in, mutable.) Revisit after the event.
 
 ## Acceptance (observable)
 

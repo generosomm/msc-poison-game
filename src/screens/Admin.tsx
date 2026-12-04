@@ -5,7 +5,7 @@ import { downloadRosterCsv } from '../lib/csv'
 import { useAction } from '../lib/useAction'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { useLatestGame, useRoster, useRounds } from '../lib/live'
-import { useOfficer, useSession } from '../lib/session'
+import { useCurrentEmail, useOfficer, useSession } from '../lib/session'
 import { supabase } from '../lib/supabase'
 import type { Game, Player } from '../lib/types'
 import { RoundsPanel } from './AdminRounds'
@@ -13,6 +13,7 @@ import { RoundsPanel } from './AdminRounds'
 export function Admin() {
   const { session, ready } = useSession()
   const officer = useOfficer(session)
+  const email = useCurrentEmail(session)
 
   if (!ready) {
     return (
@@ -33,13 +34,13 @@ export function Admin() {
     return (
       <XpWindow title="Officer Control Panel">
         <p className="error" role="alert">
-          {session?.user.email} is not on the officer list. Ask Merwin to add you, then sign in again.
+          {email} is not on the officer list. Ask Merwin to add you, then sign in again.
         </p>
         <SignOut />
       </XpWindow>
     )
   }
-  return <ControlPanel email={session?.user.email ?? ''} />
+  return <ControlPanel email={email} />
 }
 
 function SignOut() {

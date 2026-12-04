@@ -1,4 +1,6 @@
 import { lazy, Suspense } from 'react'
+import { SoundButton } from './components/SoundButton'
+import { TitleBarControls } from './components/titleBar'
 import { XpWindow } from './components/XpWindow'
 import { Player } from './screens/Player'
 
@@ -19,7 +21,9 @@ export default function App() {
         }
       >
         {path === '/' ? (
-          <Player />
+          <TitleBarControls.Provider value={<SoundButton />}>
+            <Player />
+          </TitleBarControls.Provider>
         ) : path === '/admin' ? (
           <Admin />
         ) : path === '/host' ? (

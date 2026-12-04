@@ -1,11 +1,13 @@
 import { type FormEvent, useEffect, useState } from 'react'
 import { Confetti } from '../components/Confetti'
+import { Icon } from '../components/Icon'
 import { XpWindow } from '../components/XpWindow'
 import { PrivacyNotice } from '../content/PrivacyNotice'
-import { formatCountdown, useServerNow } from '../lib/clock'
+import { formatCountdown, serverNow, useServerNow } from '../lib/clock'
 import { friendlyError } from '../lib/errors'
 import { useCurrentRound, useGameStats, useLatestGame, useOwnAnswer, useOwnPlayer } from '../lib/live'
 import { useSession } from '../lib/session'
+import { setMusic, setSoundEffects, sfx, useLobbyMusic, useSoundPrefs } from '../lib/sound'
 import { supabase } from '../lib/supabase'
 import type { Game, Player as PlayerRow, Round } from '../lib/types'
 
@@ -109,11 +111,13 @@ function JoinForm({
   const { open, remainingMs } = useLobbyState(game)
   const [name, setName] = useState('')
   const [consent, setConsent] = useState(false)
+  const [sounds, setSounds] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
+    setSoundEffects(sounds) // inside the tap, so phones allow the audio to start
     setBusy(true)
     onBusy(true)
     setError(null)
@@ -140,7 +144,10 @@ function JoinForm({
     setBusy(false)
     onBusy(false)
     if (loginError || joinError) setError(friendlyError(loginError ?? joinError))
-    else onJoined(data as PlayerRow)
+    else {
+      sfx.join()
+      onJoined(data as PlayerRow)
+    }
   }
 
   return (
@@ -178,6 +185,10 @@ function JoinForm({
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
           <span>I have read the Data Privacy Notice and agree to it.</span>
         </label>
+        <label className="check">
+          <input type="checkbox" checked={sounds} onChange={(e) => setSounds(e.target.checked)} />
+          <span>Play game sounds (short beeps; mute any time with the speaker button).</span>
+        </label>
         {error && (
           <p className="error" role="alert">
             {error}
@@ -205,6 +216,7 @@ function Joined({
   const { remainingMs } = useLobbyState(game)
   const stats = useGameStats(game.id, false, game.updated_at)
   const round = useCurrentRound(game.phase === 'playing' ? game : null)
+  useLobbyMusic(game.phase === 'lobby' && player.status === 'alive')
   const camCheck = player.status === 'alive' && round?.mode === 'cam' && round.status === 'revealed'
   useEffect(() => {
     onCamCheck(camCheck)
@@ -247,8 +259,44 @@ function Joined({
         )}
       </p>
       <HowToPlay target={game.target_winners} />
+      <MusicButton />
+      <About />
       <p className="hint">Keep this page open. If you switch apps, it catches up when you come back.</p>
     </XpWindow>
+  )
+}
+
+/** Opt-in lobby music: it stops by itself when the first round starts. */
+function MusicButton() {
+  const { music } = useSoundPrefs()
+  return (
+    <div className="actions actions-start">
+      <button type="button" className="with-icon" aria-pressed={music} onClick={() => setMusic(!music)}>
+        <Icon name="music" size={18} />
+        {music ? 'Stop the music' : 'Play lobby music'}
+      </button>
+    </div>
+  )
+}
+
+/** Who made this and how: for the curious. */
+function About() {
+  return (
+    <details className="how-to about">
+      <summary>About this game</summary>
+      <div className="about-body">
+        <p>
+          <strong>MSC Poison Game</strong> was built from scratch by Merwin Generoso for the MSC NU Laguna Gaming
+          Committee.
+        </p>
+        <ul>
+          <li>React and TypeScript draw every screen you see.</li>
+          <li>Supabase (a Postgres database with live updates) keeps up to 100 phones in sync, each in under a second.</li>
+          <li>The Windows XP look is hand-written CSS, and every sound is made live in your browser: no audio files.</li>
+        </ul>
+        <p>Curious how it works, or want to build things like this? Ask us in the Teams chat and join MSC NU Laguna.</p>
+      </div>
+    </details>
   )
 }
 
@@ -282,13 +330,17 @@ const OUT_REASON: Record<NonNullable<PlayerRow['eliminated_reason']>, string> = 
 function Eliminated({ player, round }: { player: PlayerRow; round: Round | null }) {
   const thisRound = round && round.id === player.eliminated_round_id ? round : null
   useEffect(() => {
+    // Buzz and sound only when it just happened, not on every reload of the out screen.
+    const fresh = player.eliminated_at && serverNow() - Date.parse(player.eliminated_at) < 30_000
+    if (!fresh) return
     navigator.vibrate?.([200, 100, 200]) // Android buzz; iPhones ignore it
+    sfx.out()
   }, [player.eliminated_at])
   return (
     <XpWindow title="Critical Error" tone="error">
       <div className="error-dialog">
         <span className="error-icon" aria-hidden="true">
-          ✕
+          <Icon name="close" size={24} stroke={3} />
         </span>
         <div>
           <p>
@@ -334,11 +386,22 @@ function RoundScreen({
   const title = `Round ${round.number}: ${round.category}`
   const revealed = round.status === 'revealed'
   const survived = revealed && round.mode === 'text' // cam rounds: officers are still checking cameras
+  const open = round.status === 'open' && !timeUp
+  const secondsLeft = open ? Math.ceil(remaining / 1000) : 0
+  useEffect(() => {
+    if (open) sfx.start()
+  }, [round.id, open]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (secondsLeft > 0 && secondsLeft <= 5) sfx.tick()
+  }, [secondsLeft])
   useEffect(() => {
     if (!survived) return
     // One short happy buzz on Android. Delayed: the round can arrive before this
     // phone learns it was eliminated, and the switch to the out screen cancels it.
-    const timer = setTimeout(() => navigator.vibrate?.(60), 700)
+    const timer = setTimeout(() => {
+      navigator.vibrate?.(60)
+      sfx.survive()
+    }, 700)
     return () => clearTimeout(timer)
   }, [survived])
 
@@ -347,7 +410,7 @@ function RoundScreen({
       <XpWindow title={`Round ${round.number}: checking cameras`}>
         <div className="result-safe result-check">
           <span className="check-icon" aria-hidden="true">
-            👁
+            <Icon name="eye" size={24} />
           </span>
           <div>
             <p className="big-line">Keep it on camera</p>
@@ -374,7 +437,7 @@ function RoundScreen({
       <XpWindow title={`Round ${round.number} complete`}>
         <div className="result-safe">
           <span className="safe-icon" aria-hidden="true">
-            ✓
+            <Icon name="check" size={24} stroke={3} />
           </span>
           <div>
             <p className="big-line">You survived!</p>
@@ -422,7 +485,7 @@ function RoundScreen({
       ) : answer ? (
         <p className="locked-in">
           <span className="lock-check" aria-hidden="true">
-            ✓
+            <Icon name="check" size={14} stroke={3.4} />
           </span>{' '}
           Locked in: <strong>{answer.raw}</strong>. {timeUp ? 'Waiting for the reveal…' : 'Wait for the timer.'}
         </p>
@@ -488,13 +551,17 @@ function AnswerForm({ roundId, onSent }: { roundId: string; onSent: () => void }
 
 function GameOver({ game, player }: { game: Game; player: PlayerRow }) {
   const stats = useGameStats(game.id, false, game.updated_at)
-  if (player.status === 'alive') {
+  const won = player.status === 'alive'
+  useEffect(() => {
+    if (won) sfx.win()
+  }, [won])
+  if (won) {
     return (
       <XpWindow title="Congratulations!">
         <Confetti />
         <div className="result-safe">
           <span className="safe-icon" aria-hidden="true">
-            ★
+            <Icon name="star" size={24} stroke={2.4} />
           </span>
           <div>
             <p className="big-line">You won!</p>
@@ -511,6 +578,7 @@ function GameOver({ game, player }: { game: Game; player: PlayerRow }) {
           </div>
         </div>
         <p className="hint">Stay in the call for the host's announcement.</p>
+        <About />
       </XpWindow>
     )
   }
@@ -518,6 +586,7 @@ function GameOver({ game, player }: { game: Game; player: PlayerRow }) {
     <XpWindow title="Shutting down">
       <p className="big-line">Game over</p>
       <p>Thanks for playing {game.title}, {player.full_name}! See you at the next MSC event.</p>
+      <About />
     </XpWindow>
   )
 }

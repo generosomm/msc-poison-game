@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Confetti } from '../components/Confetti'
 import { XpWindow } from '../components/XpWindow'
 import { formatCountdown, useServerNow } from '../lib/clock'
-import { enableSound, playFanfare, playReveal, playStart, playTick, soundOn } from '../lib/sound'
+import { Icon } from '../components/Icon'
+import { setMusic, setSoundEffects, sfx, useLobbyMusic, useSoundPrefs } from '../lib/sound'
 import { useCurrentRound, useLatestGame, useRoster, useRoundResults } from '../lib/live'
 import type { Game, Player, Round } from '../lib/types'
 import { useOfficer, useSession } from '../lib/session'
@@ -39,10 +40,13 @@ export function Host() {
   )
 }
 
-/** XP-style taskbar along the bottom of the shared screen: start pill, sound toggle, clock. */
+/**
+ * XP-style taskbar along the bottom of the shared screen: start pill, sound and
+ * music switches, clock. In Teams, share with "Include computer sound" on.
+ */
 function HostTaskbar() {
   const now = useServerNow(1000)
-  const [sound, setSound] = useState(soundOn)
+  const { sfx: sound, music } = useSoundPrefs()
   return (
     <footer className="taskbar">
       <span className="start-pill">MSC Poison Game</span>
@@ -52,13 +56,23 @@ function HostTaskbar() {
           className="tray-button"
           aria-pressed={sound}
           onClick={() => {
-            enableSound()
-            setSound(true)
-            playStart()
+            setSoundEffects(!sound)
+            if (!sound) window.setTimeout(sfx.start, 60)
           }}
-          title={sound ? 'Sound is on' : 'Turn on sound effects'}
+          title={sound ? 'Mute sound effects' : 'Turn on sound effects'}
         >
+          <Icon name={sound ? 'speaker' : 'muted'} size={16} />
           {sound ? 'Sound on' : 'Sound off'}
+        </button>
+        <button
+          type="button"
+          className="tray-button"
+          aria-pressed={music}
+          onClick={() => setMusic(!music)}
+          title={music ? 'Stop the lobby music' : 'Play music while players join'}
+        >
+          <Icon name="music" size={16} />
+          {music ? 'Music on' : 'Music off'}
         </button>
         <time className="tabular">
           {new Date(now).toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' })}
@@ -85,6 +99,7 @@ function HostStage() {
   const round = useCurrentRound(active?.phase === 'playing' ? active : null)
   const now = useServerNow()
   const qr = useQrDataUrl(joinUrl)
+  useLobbyMusic(active?.phase === 'lobby', false) // the shared window may be covered; keep playing
 
   if (loading) {
     return (
@@ -256,7 +271,7 @@ function HostRound({ game, round, players }: { game: Game; round: Round; players
 function HostWinners({ game, players }: { game: Game; players: Player[] }) {
   const winners = players.filter((p) => p.status === 'alive')
   useEffect(() => {
-    if (soundOn()) playFanfare()
+    sfx.win()
   }, [game.id])
   return (
     <XpWindow title={`${game.title}: Results`} wide>
@@ -286,14 +301,14 @@ function useRoundSounds(round: Round, secondsLeft: number) {
   useEffect(() => {
     const prev = last.current
     last.current = { id: round.id, status: round.status }
-    if (!prev || !soundOn()) return
-    if (round.status === 'open' && (prev.id !== round.id || prev.status !== 'open')) playStart()
+    if (!prev) return
+    if (round.status === 'open' && (prev.id !== round.id || prev.status !== 'open')) sfx.start()
     if (round.status === 'revealed' && prev.status !== 'revealed') {
-      const id = window.setTimeout(playReveal, 1100)
+      const id = window.setTimeout(sfx.reveal, 1100)
       return () => window.clearTimeout(id)
     }
   }, [round.id, round.status])
   useEffect(() => {
-    if (soundOn() && round.status === 'open' && secondsLeft > 0 && secondsLeft <= 5) playTick()
+    if (round.status === 'open' && secondsLeft > 0 && secondsLeft <= 5) sfx.tick()
   }, [secondsLeft, round.status])
 }
