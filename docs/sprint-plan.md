@@ -31,8 +31,10 @@ Where things stand (Dec 4, about 5 PM):
 - Officers: all 8 GC members have logins (`<firstname>@msc-poison-game.app`, passwords in `private/officer-logins.txt`); Merwin posted them in the GC (his call: all members are officers). Christian (yanvil19) has repo access.
 - Cleaned Dec 4 about 8:30 PM (Merwin's go-ahead): all 12 ended test games, 223 anonymous test accounts and the test officer deleted; 0 games, 0 players. Officers: Merwin's Gmail + the 8 GC logins, renamed to `<firstname>@msc-poison-game.app` (same passwords; the GC pin still shows the old `.test` emails and needs reposting).
 
+Launch polish (Dec 4, about 9 PM, live): link preview image and tags for Teams/Messenger, flask icon, robots.txt + sitemap (`/admin` and `/host` noindex), real 404 for unknown paths, security headers with a CSP limited to this site + the Supabase project (realtime checked on live), officer/host code loaded only on their pages, phone touches (bubbling flask while waiting, lock-in stamp + buzz, survive bounce + delayed buzz, shake when out).
+
 Still open:
-1. Committee test run (proposed 9 PM, Dec 4) with 3 to 5 real phones.
+1. Committee test run (proposed 9 PM, Dec 4) with 3 to 5 real phones. Also check there: lock-in stamp, survive and out screens, and that a poisoned phone never flashes "You survived!" before the out screen (only the waiting screens were seen in a browser after the polish).
 2. GC answers: tie rule (default all tied out) and what happens when every answer is different (default: only non-answerers out).
 3. Merwin: change the "mscadmin" password that was posted in the GC; approve the round list (`private/rounds-draft.txt`, needs rewriting to categories only for text rounds).
 4. Real phone check (iPhone + PLDT, switching apps mid-round, A13) and host sound through Teams.

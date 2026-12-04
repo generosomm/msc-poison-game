@@ -308,7 +308,11 @@ function RoundScreen({
   const title = `Round ${round.number}: ${round.category}`
   const revealed = round.status === 'revealed'
   useEffect(() => {
-    if (revealed) navigator.vibrate?.(60) // one short happy buzz on Android
+    if (!revealed) return
+    // One short happy buzz on Android. Delayed: the round can arrive before this
+    // phone learns it was eliminated, and the switch to the out screen cancels it.
+    const timer = setTimeout(() => navigator.vibrate?.(60), 700)
+    return () => clearTimeout(timer)
   }, [revealed])
 
   if (revealed) {

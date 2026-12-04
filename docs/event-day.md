@@ -38,6 +38,7 @@ Remove one with `delete from public.admins where user_id = (select id from auth.
    Then create the real game and have **one** officer paste the approved rounds (two people pasting = every round twice). A second officer checks the list. Never run `npm run test:db` during the event.
 2. All admins signed in. Host screen readable in a test screen share. **Share the `/host` window only, never the whole screen**: the admin panel shows every poison.
 3. Supabase project awake (open the dashboard that morning).
+4. **No pushes to main from 6 PM until the event ends.** Every push redeploys, and officer/host screens load in pieces: a tab opened before a deploy can fail to open them until it is reloaded.
 
 ## Running the game (officer page `/admin`)
 
