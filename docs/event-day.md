@@ -11,7 +11,7 @@
 
 ## Officer logins
 
-Created Dec 4 (Merwin's go-ahead): placeholder logins for Amir, Christian, Ethan, Juliane, Lashawn and Matthew (`<firstname>@msc-poison-game.test`), already confirmed and on the officer list. Passwords are only in `private/officer-logins.txt` (gitignored): send each person their own line by direct message, never in the GC. Add more with `scripts/create-officers.mjs` (usage at the top of the file).
+Created Dec 4 (Merwin's go-ahead): logins for all 8 GC members: Amir, Christian, Ethan, Juliane, Lashawn, Matthew, Merwin and Nichole (`<firstname>@msc-poison-game.test`), already confirmed and on the officer list. Passwords live in `private/officer-logins.txt` (gitignored). Merwin decided to post the list in the committee GC, since every member is an officer; `private/gc-officer-logins.txt` has the ready message. Never post it anywhere players can see. Add more with `scripts/create-officers.mjs` (usage at the top of the file).
 
 ## Adding an officer by hand
 
