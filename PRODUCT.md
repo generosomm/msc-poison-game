@@ -5,9 +5,9 @@ Client: Microsoft Student Community (MSC) NU Laguna, Gaming Committee. Builder: 
 
 ## The game in one paragraph
 
-The host shows a category (e.g. "NU-L Office"). The system hides one **poison answer** for it (e.g. "SDAO"). Every alive player secretly submits an answer before the timer ends. On reveal, everyone who picked the poison is eliminated. Rounds repeat until a few winners are left. A second mode, the **cam round**, works the same way except players hold up a real item on their Teams camera and officers eliminate whoever shows the poison item.
+The host shows a category (e.g. "NU-L Office"). Every alive player secretly submits an answer before the timer ends. The **most common answer is the poison** (decided Dec 4, [S06](docs/sprints/S06.md)): before the reveal, officers take out troll or off-category answers and group spellings of the same answer ("mango", "mangga", "manggo"), then tick the poison group(s). On reveal, everyone who gave the poison is eliminated, plus anyone who did not answer. Rounds repeat until a few winners are left. A second mode, the **cam round**, keeps an officer-picked poison: players hold up a real item on their Teams camera and officers eliminate whoever shows the poison item.
 
-This is not "rarest answer" (where matching other players eliminates you). Only the hidden poison eliminates. See [decisions](docs/decisions.md).
+So the trick is to think of an answer nobody else will. Until S06 ships, the live app still uses an officer-picked poison. See [decisions](docs/decisions.md).
 
 ## Users and roles
 

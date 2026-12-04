@@ -2,7 +2,8 @@
 
 | Decision | Why | Who |
 | --- | --- | --- |
-| Poison answer, not rarest answer | Only the hidden linked answer eliminates; matching other players is safe | Merwin's reading of the idea, shared in GC |
+| ~~Poison answer, not rarest answer~~ (replaced Dec 4) | Was: only an officer-picked hidden answer eliminates | Merwin's first reading of the idea |
+| Crowd poison (Dec 4, replaces the row above) | Text rounds: officers set only the category; the most common answer is the poison; officers take out trolls and merge spellings by hand before the reveal. Cam rounds keep an officer-picked poison. See [S06](sprints/S06.md) | Merwin in the committee GC, Dec 4 |
 | Individual (free-for-all), not teams | Teams run out of options too fast; more tension | Ethan, Christian |
 | Type answers in the web app, no open mic / speech-to-text | 80 voices overlap and people copy what they hear | Merwin, accepted in GC |
 | Cam round eliminated manually by officers, no AI detection | AI misreads blurry cams; several admins clicking is faster and fairer | Merwin, accepted in GC |

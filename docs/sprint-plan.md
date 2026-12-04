@@ -8,7 +8,8 @@ Deadline: event on **Dec 5, 2026**. Order = build order. Each slice ends with so
 | S02 | Lobby: join + privacy consent, lock/deadline, QR on host, roster + CSV export, device reset + rejoin | A1, A2, A3, A11, A12 | S01 | Implemented | [S02](sprints/S02.md) |
 | S03 | Text round end to end: start, timer, submit, review groups (poison-word flag), reveal, auto-eliminate, live player result, reconnect refetch, host screen | A4, A6, A7, A13 | S02 | Implemented | [S03](sprints/S03.md) |
 | S04 | Cam round + safety tools: cam mode, name search eliminate, revive, undo round, end game + winners | A7, A8 | S03 | Implemented (built with S03) | [S03](sprints/S03.md) |
-| S05 | Event readiness: XP polish, 80-player stress test, real iPhone + PLDT check, committee test run | A9, A10 | S04 | In progress: stress test + polish done; real iPhone + PLDT and Merwin's own run-through left | [testing](testing.md) |
+| S05 | Event readiness: XP polish, 80-player stress test, real iPhone + PLDT check, committee test run | A9, A10 | S04 | In progress: 80- and 100-bot runs passed, polish done; real iPhone + PLDT check and committee run-through left | [testing](testing.md) |
+| S06 | Crowd poison: text rounds have no preset poison; officers tick the most common answer group(s) (spellings merged by hand) and reveal | A6 | S05 | Planned (decided Dec 4) | [S06](sprints/S06.md) |
 
 ## Cut list if we fall behind (cut in this order)
 
@@ -21,7 +22,22 @@ Never cut: join + lock, grouped review, reveal, revive, reconnect refetch, secre
 
 ## Current handoff
 
-Planning docs written (Dec 4). Workflow: Universal Web Dev for the whole project in this conversation. Event: **Dec 5, 7:00 to 9:00 PM** (GC, Dec 4); the committee test run must finish well before 7 PM. Setup (Dec 4): Vite + React + TS starter deployed at https://msc-poison-game.vercel.app from private repo `generosomm/msc-poison-game` (Vercel Git-connected). Supabase CLI logged in. Merwin paused `ojt-hunter` to free a Supabase slot; restore it from the dashboard after the event. Supabase project `msc-poison-game` created (Singapore) and linked; anonymous sign-ins on and tested; sign-ups must stay on (see PROJECT.md security rules); public URL + publishable key set in `.env.local` and Vercel. Test anonymous users (from API smoke runs) get wiped with the pre-event reset. S01 done: schema, RLS, RPCs live and tested; Merwin is the first officer and signed in on the live site. S02 implemented (lobby, roster, host QR; officer sessions cannot join). Test officer `claude-test@msc-poison-game.test` (login in `.env.local`) and game "Test run (Claude)" exist for testing: delete both in the pre-event reset. Officer sessions cannot join (migration 003). Realtime fan-out fixed before S03 (migration 004): only `games` and `game_stats` are published, players poll their own row; S03 must keep player screens off published per-row tables (PROJECT.md > Realtime). S03 design note: reveal should follow the timer directly, without a separate close, so two transitions do not land in the same second. Dec 4 evening: Merwin decided not to ask the committee for anything more; we test ourselves. S03 + S04 built together (rounds, answer review, reveal, cam Out/Revive, undo, remove player, end + winners), migration 006, 80-bot stress test passed, S05 polish shipped (host taskbar, sounds, reveal suspense, confetti). Draft round list for Merwin to approve: `private/rounds-draft.txt` (gitignored, never in the bundle). Open: officer accounts for the other GC members (only Merwin + the test officer exist), Merwin's phone check on the live site, pre-event cleanup. Android + Converge loads the site; iPhone + PLDT still unchecked.
+**Next: build [S06 crowd poison](sprints/S06.md)** (Merwin, Dec 4 evening, tokens reset 6:30 PM). Merwin realized the app makes officers pick the poison, but the game he meant is: officers set only the category, the most common answer is the poison, officers take out trolls and merge spellings ("mango", "mangga", "manggo") by hand before the reveal. Text rounds only; cam rounds keep an officer-picked poison. AI spelling grouping only later, if time allows.
+
+Where things stand (Dec 4, about 5 PM):
+- Live: https://msc-poison-game.vercel.app (private repo `generosomm/msc-poison-game`, Vercel auto-deploys main). Supabase project `msc-poison-game`, migrations 001 to 009 applied, DB suite passes (`node scripts/test-db.mjs`).
+- Built and tested: join + privacy notice, lobby, text and cam rounds, answer review (troll/check), reveal, undo (keeps troll rulings), revive, remove, end + winners, host screen (sounds, confetti, every answer shown after the reveal with no names, compact layout), adjustable number of winners (target), officer "Every player's answer" list.
+- Tests: 80-bot and 100-bot runs, 0 errors, every transition under 1 s ([testing](testing.md)). Phone player count fix verified on the live site.
+- Officers: all 8 GC members have logins (`<firstname>@msc-poison-game.test`, passwords in `private/officer-logins.txt`); Merwin posted them in the GC (his call: all members are officers). Christian (yanvil19) has repo access.
+- No game is active. Test data to clear before the event with the cleanup SQL in [event-day](event-day.md): 100+ Stress Bot accounts, ended games ("Stress 100 (Claude)", "Count check (Claude)", Merwin's "MSC Poison Game" and older), the test officer `claude-test@msc-poison-game.test`.
+
+Still open:
+1. Build S06, then rerun the 100-bot test and update the run sheet and round list format (`text | category`).
+2. GC answers: tie rule (default all tied out) and what happens when every answer is different (default: only non-answerers out).
+3. Merwin: change the "mscadmin" password that was posted in the GC; approve the round list (`private/rounds-draft.txt`, needs rewriting to categories only for text rounds).
+4. Real phone check (iPhone + PLDT, switching apps mid-round, A13) and host sound through Teams.
+5. Not measured: host reveal with many long answers (up to 60 characters). After an Undo the host still shows that round's bars with "0 out this round".
+6. After the event: restore the paused `ojt-hunter` Supabase project; delete game data within 30 days (privacy notice).
 
 ## Pending decisions (do not block S01)
 
