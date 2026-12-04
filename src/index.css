@@ -1670,3 +1670,15 @@ textarea {
   padding-left: 20px;
   columns: 2 200px;
 }
+
+.still-in {
+  margin-top: 10px;
+}
+
+.still-in summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 10px 0;
+  font-weight: 700;
+  color: #0a3fa8;
+}

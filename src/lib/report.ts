@@ -13,6 +13,8 @@ export type RoundSummary = {
   aliveBefore: number
   answered: number
   out: Player[]
+  /** Everyone still in once this round was over (the round's survivors). */
+  stillIn: Player[]
   aliveAfter: number
   groups: AnswerGroup[]
 }
@@ -82,7 +84,10 @@ export function buildReport({ game, rounds, players }: RawReport): Report {
   // out with no round (an officer took them out before round 1): never in any round
   const outBefore = out.filter((p) => !p.eliminated_round_id || !roundNo.has(p.eliminated_round_id))
 
-  let alive = players.length - outBefore.length
+  const byName = (x: Player, y: Player) => x.full_name.localeCompare(y.full_name, undefined, { numeric: true })
+  const outBeforeIds = new Set(outBefore.map((p) => p.id))
+  let inGame = players.filter((p) => !outBeforeIds.has(p.id))
+  let alive = inGame.length
   const summaries: RoundSummary[] = sorted.map((round) => {
     const outHere = out.filter((p) => p.eliminated_round_id === round.id)
     const poison = new Set(round.poisonKeys)
@@ -103,12 +108,15 @@ export function buildReport({ game, rounds, players }: RawReport): Report {
         poison: g.poison,
       }))
       .sort((x, y) => y.count - x.count || x.raw.localeCompare(y.raw))
+    const outIds = new Set(outHere.map((p) => p.id))
+    inGame = inGame.filter((p) => !outIds.has(p.id))
     const summary: RoundSummary = {
       round,
       revealed: round.status === 'revealed',
       aliveBefore: alive,
       answered: round.answers.length,
-      out: outHere.sort((x, y) => x.full_name.localeCompare(y.full_name, undefined, { numeric: true })),
+      out: outHere.sort(byName),
+      stillIn: [...inGame].sort(byName),
       aliveAfter: alive - outHere.length,
       groups,
     }

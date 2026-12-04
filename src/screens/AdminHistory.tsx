@@ -311,6 +311,22 @@ function RoundDetails({ summary: s }: { summary: Report['rounds'][number] }) {
             </ul>
           </>
         )}
+        {s.revealed && (
+          <details className="still-in">
+            <summary>
+              Still in after this round (<span className="tabular">{s.stillIn.length}</span>)
+            </summary>
+            {s.stillIn.length === 0 ? (
+              <p className="hint">Nobody: everyone was out after this round.</p>
+            ) : (
+              <ul className="out-list">
+                {s.stillIn.map((p) => (
+                  <li key={p.id}>{p.full_name}</li>
+                ))}
+              </ul>
+            )}
+          </details>
+        )}
       </div>
     </details>
   )
