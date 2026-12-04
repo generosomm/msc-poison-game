@@ -25,7 +25,7 @@ export type Player = {
   rejoin_allowed: boolean
   full_name: string
   status: 'alive' | 'eliminated'
-  eliminated_reason: 'poison' | 'no_answer' | 'invalid' | 'cam' | 'manual' | null
+  eliminated_reason: 'poison' | 'no_answer' | 'invalid' | 'cam' | 'manual' | 'sudden_death' | null
   eliminated_round_id: string | null
   eliminated_at: string | null
   joined_at: string
@@ -45,6 +45,8 @@ export type Round = {
   ends_at: string | null
   revealed_answer: string | null
   level: Level | null
+  /** fastest answer from a player still in wins; everyone else still in goes out */
+  sudden_death: boolean
 }
 
 /** Officer view of a round: the round plus its secret (RLS: officers only). */

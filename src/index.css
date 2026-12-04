@@ -1848,3 +1848,141 @@ textarea {
   color: #444;
   font-size: 0.8125rem;
 }
+
+/* ---------- sudden death (Dec 5): last few players, fastest answer wins ---------- */
+.sudden-banner {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--error-red);
+}
+
+.host-sudden-banner {
+  font-size: clamp(2rem, 5vw, 3.5rem);
+}
+
+.sudden-count {
+  font-size: clamp(5rem, 22vw, 12rem);
+  text-align: center;
+  color: var(--error-red);
+}
+
+.face-off {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px 14px;
+}
+
+.face-off li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.face-off-name {
+  padding: 6px 14px;
+  border: 2px solid var(--frame);
+  background: #fff;
+  font-size: clamp(1.25rem, 3vw, 2.25rem);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.face-off-vs {
+  font-size: clamp(1rem, 2vw, 1.5rem);
+  font-weight: 800;
+  color: var(--error-red);
+  text-transform: uppercase;
+}
+
+.host-winner {
+  margin: 0;
+  font-size: clamp(3rem, 9vw, 7rem);
+  font-weight: 800;
+  line-height: 1.05;
+  color: var(--start-green);
+  overflow-wrap: anywhere;
+}
+
+.sudden-times {
+  list-style: none;
+  margin: 12px auto 0;
+  padding: 0;
+  width: min(760px, 100%);
+  display: grid;
+  gap: 6px;
+  text-align: left;
+}
+
+.sudden-times li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: baseline;
+  padding: 8px 12px;
+  border: 1px solid #b9b49a;
+  background: #fff;
+  font-size: clamp(1.1rem, 2vw, 1.5rem);
+}
+
+.sudden-times li.first {
+  border: 2px solid var(--start-green);
+  background: #eef8e9;
+  font-weight: 700;
+}
+
+.sudden-name,
+.sudden-answer {
+  overflow-wrap: anywhere;
+}
+
+.sudden-time {
+  font-weight: 700;
+}
+
+.sudden-tag {
+  font-weight: 700;
+  color: var(--error-red);
+}
+
+.sudden-option {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid #e0a39d;
+  background: #fdf0ee;
+}
+
+.sudden-option label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+
+.sudden-option p {
+  margin: 6px 0 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sudden-count {
+    animation: tick-pulse 420ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .host-winner {
+    animation: pop-in 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .sudden-suspense {
+    animation: suspense 900ms ease-in-out infinite alternate;
+  }
+  @keyframes suspense {
+    from {
+      opacity: 0.55;
+    }
+  }
+}

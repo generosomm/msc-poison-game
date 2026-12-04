@@ -74,6 +74,7 @@ function fakeReport(long: boolean) {
       number: n,
       mode: cam ? 'cam' : 'text',
       level: null,
+      sudden_death: false,
       category: long && n === 2 ? 'Something you would bring to a beach outing with your blockmates' : cam ? 'Gadget' : 'Fruit',
       status: 'revealed',
       started_at: at(n * 5),
@@ -99,7 +100,7 @@ export function Gallery() {
       eliminated_round_id: i < 3 ? 'r2' : null, eliminated_at: null, joined_at: new Date(NOW).toISOString(),
     }))
     const mk = (n: number, status: Round['status'], category: string, mode: Round['mode'] = 'text', level: Round['level'] = null): RoundWithSecret => ({
-      id: `r${n}`, game_id: 'g', number: n, mode, category, status, level, started_at: null, ends_at: null,
+      id: `r${n}`, game_id: 'g', number: n, mode, category, status, level, sudden_death: false, started_at: null, ends_at: null,
       revealed_answer: status === 'revealed' ? 'mango' : null, round_secrets: mode === 'cam' ? { poison: 'Guitar', poison_keys: ['guitar'] } : null,
     })
     const rs = [mk(1, 'revealed', 'A TV show'), mk(2, 'revealed', 'A drink'), mk(3, 'draft', 'A campus building', 'text', 'medium'),
@@ -135,8 +136,8 @@ export function Gallery() {
     auth_uid: FAKE,
     rejoin_allowed: false,
     full_name: name,
-    status: s === 'out' || s === 'lost' ? 'eliminated' : 'alive',
-    eliminated_reason: s === 'out' ? 'poison' : null,
+    status: s === 'out' || s === 'lost' || s === 'sdout' ? 'eliminated' : 'alive',
+    eliminated_reason: s === 'out' ? 'poison' : s === 'sdout' ? 'sudden_death' : null,
     eliminated_round_id: FAKE,
     eliminated_at: iso(-60_000),
     joined_at: iso(-120_000),
@@ -147,11 +148,13 @@ export function Gallery() {
     number: 3,
     mode: s === 'cam' || s === 'camcheck' ? 'cam' : 'text',
     category,
-    status: s === 'survived' || s === 'camcheck' || s === 'out' ? 'revealed' : 'open',
-    started_at: iso(-10_000),
-    ends_at: iso(s === 'urgent' ? 4_000 : 110_000),
-    revealed_answer: poison,
+    status: s === 'survived' || s === 'camcheck' || s === 'out' || s === 'sdwin' || s === 'sdout' ? 'revealed' : 'open',
+    // sd = sudden-death lead-in (3-2-1, loops in the gallery), sdopen = answering
+    started_at: iso(s === 'sd' ? 3_000 : -10_000),
+    ends_at: iso(s === 'urgent' ? 4_000 : s.startsWith('sd') ? 15_000 : 110_000),
+    revealed_answer: s.startsWith('sd') ? null : poison,
     level: null,
+    sudden_death: s.startsWith('sd'),
   }
   const noop = () => {}
   const screen =
@@ -159,7 +162,7 @@ export function Gallery() {
       <JoinForm game={game} onJoined={noop} onBusy={noop} />
     ) : s === 'lobby' ? (
       <Joined game={game} player={player} onCamCheck={noop} />
-    ) : s === 'out' ? (
+    ) : s === 'out' || s === 'sdout' ? (
       <Eliminated player={player} round={round} />
     ) : s === 'won' || s === 'lost' ? (
       <GameOver game={game} player={player} />

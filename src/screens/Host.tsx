@@ -6,7 +6,8 @@ import { formatCountdown, useServerNow } from '../lib/clock'
 import { Icon } from '../components/Icon'
 import { setMusic, setSoundEffects, sfx, useLobbyMusic, useSoundPrefs } from '../lib/sound'
 import { useCurrentRound, useLatestGame, useRoster, useRoundResults } from '../lib/live'
-import type { Game, Player, Round } from '../lib/types'
+import type { Answer, Game, Player, Round } from '../lib/types'
+import { supabase } from '../lib/supabase'
 import { useOfficer, useSession } from '../lib/session'
 
 // Screen-shared in Teams. Never query round_secrets here: the host is an
@@ -95,7 +96,7 @@ function useQrDataUrl(text: string) {
 function HostStage() {
   const { game, loading } = useLatestGame(3000)
   const active = game && game.phase !== 'ended' ? game : null
-  const { players } = useRoster(game?.id ?? null)
+  const { players, reload: reloadRoster } = useRoster(game?.id ?? null)
   const round = useCurrentRound(active?.phase === 'playing' ? active : null)
   const now = useServerNow()
   const qr = useQrDataUrl(joinUrl)
@@ -120,7 +121,9 @@ function HostStage() {
   }
 
   if (active.phase === 'playing') {
-    return round ? (
+    return round?.sudden_death ? (
+      <HostSuddenDeath game={active} round={round} players={players} reloadRoster={reloadRoster} />
+    ) : round ? (
       <HostRound game={active} round={round} players={players} />
     ) : (
       <XpWindow title={active.title} wide>
@@ -273,6 +276,174 @@ function HostRound({ game, round, players }: { game: Game; round: Round; players
       </div>
     </XpWindow>
   )
+}
+
+/**
+ * Sudden death on the shared screen: face-off names, a 3-2-1 lead-in, the category,
+ * "X of N answered" (never who was first, until the reveal), then the winner and
+ * every answer with its time.
+ */
+function HostSuddenDeath({
+  game,
+  round,
+  players,
+  reloadRoster,
+}: {
+  game: Game
+  round: Round
+  players: Player[]
+  reloadRoster: () => Promise<void>
+}) {
+  const now = useServerNow(100)
+  const results = useRoundResults(round, game.updated_at)
+  const answers = useRevealedAnswers(round, reloadRoster)
+  const startsAt = round.started_at ? Date.parse(round.started_at) : now
+  const endsAt = round.ends_at ? Date.parse(round.ends_at) : now
+  const revealed = round.status === 'revealed'
+  const leadIn = round.status === 'open' && now < startsAt
+  const remaining = endsAt - now
+  const timeUp = round.status !== 'open' || remaining <= 0
+  const leadInLeft = leadIn ? Math.ceil((startsAt - now) / 1000) : 0
+  const secondsLeft = !leadIn && !timeUp ? Math.ceil(remaining / 1000) : 0
+  // finalists: still in, or went out in this very round (after the reveal)
+  const finalists = players.filter(
+    (p) => p.status === 'alive' || (p.eliminated_round_id === round.id && p.eliminated_reason !== 'invalid'),
+  )
+  const alive = players.filter((p) => p.status === 'alive').length
+  const outThisRound = players.filter((p) => p.eliminated_round_id === round.id).length
+  const byId = new Map(players.map((p) => [p.id, p]))
+  // answers from players ruled out as trolls never show on the shared screen
+  const ranked = (answers ?? []).filter((a) => {
+    const p = byId.get(a.player_id)
+    return p && !(p.eliminated_round_id === round.id && p.eliminated_reason !== 'sudden_death' && p.eliminated_reason !== 'no_answer')
+  })
+  const winner = ranked[0] ? byId.get(ranked[0].player_id) : undefined
+  const answeredIds = new Set(ranked.map((a) => a.player_id))
+  const missing = finalists.filter((p) => !answeredIds.has(p.id))
+  // a beat of suspense before the winner's name
+  const [shown, setShown] = useState<string | null>(null)
+  useEffect(() => {
+    if (!revealed || answers === null) return
+    const id = window.setTimeout(() => setShown(round.id), 1800)
+    return () => window.clearTimeout(id)
+  }, [revealed, answers, round.id])
+  const showWinner = revealed && shown === round.id
+  // a reveal leaves at most 1 player in; more than 1 afterwards means an officer pressed Undo
+  const undone = showWinner && alive > 1
+
+  useEffect(() => {
+    if (leadInLeft > 0 && leadInLeft <= 3) sfx.tick()
+  }, [leadInLeft])
+  const started = round.status === 'open' && !leadIn
+  useEffect(() => {
+    if (started) sfx.start()
+  }, [started, round.id])
+  useEffect(() => {
+    if (secondsLeft > 0 && secondsLeft <= 5) sfx.tick()
+  }, [secondsLeft])
+  useEffect(() => {
+    if (showWinner) sfx.win()
+  }, [showWinner])
+
+  const seconds = (a: Answer) => ((Date.parse(a.submitted_at) - startsAt) / 1000).toFixed(2)
+  const gap = (a: Answer) => ((Date.parse(a.submitted_at) - Date.parse(ranked[0].submitted_at)) / 1000).toFixed(2)
+
+  return (
+    <XpWindow title={`${game.title}: Sudden death`} tone="error" wide>
+      <div className="host-round host-sudden">
+        <p className="sudden-banner host-sudden-banner">Sudden death</p>
+        {(!showWinner || undone) && (
+          <ul className="face-off" aria-label="Finalists">
+            {finalists.map((p, i) => (
+              <li key={p.id}>
+                {i > 0 && <span className="face-off-vs" aria-hidden="true">vs</span>}
+                <span className="face-off-name">{p.full_name}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {leadIn ? (
+          <>
+            <p className="host-label">Fastest answer wins. The category appears in…</p>
+            <p className="host-timer urgent tabular sudden-count" key={leadInLeft}>
+              {leadInLeft}
+            </p>
+          </>
+        ) : !revealed ? (
+          <>
+            <p className="host-category">{round.category}</p>
+            <p className={`host-timer tabular${!timeUp && remaining < 5000 ? ' urgent' : ''}`} key={secondsLeft <= 5 ? secondsLeft : 't'}>
+              {timeUp ? "Time's up!" : formatCountdown(remaining)}
+            </p>
+            <p className="host-count">
+              {results && !timeUp && alive > 0 && results.answered - outThisRound >= alive ? (
+                <strong className="host-all-in">Everyone answered!</strong>
+              ) : (
+                <>
+                  <span className="tabular">{results?.answered ?? 0}</span> of <span className="tabular">{alive}</span> answered
+                </>
+              )}
+              {' · fastest answer wins'}
+            </p>
+          </>
+        ) : !showWinner ? (
+          <>
+            <p className="host-category">{round.category}</p>
+            <p className="host-big sudden-suspense">And the winner is…</p>
+          </>
+        ) : undone ? (
+          <p className="host-big">Round undone. Get ready for another sudden death!</p>
+        ) : (
+          <div className="host-reveal">
+            {winner && <Confetti />}
+            <p className="host-label">{winner ? 'Fastest answer wins' : 'Nobody answered in time!'}</p>
+            {winner && <p className="host-winner">{winner.full_name}</p>}
+            {ranked.length > 0 && (
+              <ol className="sudden-times" aria-label="Answers, fastest first">
+                {ranked.map((a, i) => (
+                  <li key={a.player_id} className={i === 0 ? 'first' : undefined}>
+                    <span className="sudden-name">{byId.get(a.player_id)?.full_name}</span>
+                    <span className="sudden-answer">{a.raw}</span>
+                    <span className="sudden-time tabular">{i === 0 ? `${seconds(a)} s` : `+${gap(a)} s`}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {missing.length > 0 && (
+              <p className="answer-tally">No answer: {missing.map((p) => p.full_name).join(', ')}</p>
+            )}
+          </div>
+        )}
+      </div>
+    </XpWindow>
+  )
+}
+
+/**
+ * Answers with times, loaded once the round is revealed (never during the round).
+ * The roster is re-read at the same moment: a troll ruled out a second before the
+ * reveal must already show as out, or the shared screen could crown them.
+ */
+function useRevealedAnswers(round: Round, reloadRoster: () => Promise<void>) {
+  const revealed = round.status === 'revealed'
+  const [state, setState] = useState<{ roundId: string; answers: Answer[] } | null>(null)
+  useEffect(() => {
+    if (!revealed) return
+    let cancelled = false
+    const answers = supabase
+      .from('answers')
+      .select('round_id, player_id, raw, normalized, submitted_at')
+      .eq('round_id', round.id)
+      .order('submitted_at')
+      .order('player_id')
+    Promise.all([answers, reloadRoster()]).then(([{ data, error }]) => {
+      if (!cancelled && !error && data) setState({ roundId: round.id, answers: data as Answer[] })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [revealed, round.id, reloadRoster])
+  return revealed && state?.roundId === round.id ? state.answers : null
 }
 
 function HostWinners({ game, players }: { game: Game; players: Player[] }) {

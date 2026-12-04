@@ -305,6 +305,7 @@ const REASON_LABEL: Record<NonNullable<Player['eliminated_reason']>, string> = {
   invalid: 'invalid answer',
   cam: 'cam round',
   manual: 'by officer',
+  sudden_death: 'sudden death',
 }
 
 function Roster({

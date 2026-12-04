@@ -326,6 +326,7 @@ const OUT_REASON: Record<NonNullable<PlayerRow['eliminated_reason']>, string> = 
   invalid: 'An officer ruled your answer out.',
   cam: 'An officer saw the poison on your camera.',
   manual: 'An officer took you out of the game.',
+  sudden_death: 'Someone else answered faster in sudden death.',
 }
 
 export function Eliminated({ player, round }: { player: PlayerRow; round: Round | null }) {
@@ -387,8 +388,12 @@ export function RoundScreen({
   const title = `Round ${round.number}: ${round.category}`
   const revealed = round.status === 'revealed'
   const survived = revealed && round.mode === 'text' // cam rounds: officers are still checking cameras
-  const open = round.status === 'open' && !timeUp
+  // sudden death opens a few seconds after the officer clicks Start, so every phone has it in time
+  const startsAt = round.sudden_death && round.started_at ? Date.parse(round.started_at) : 0
+  const leadIn = round.status === 'open' && now < startsAt
+  const open = round.status === 'open' && !timeUp && !leadIn
   const secondsLeft = open ? Math.ceil(remaining / 1000) : 0
+  const leadInLeft = leadIn ? Math.ceil((startsAt - now) / 1000) : 0
   useEffect(() => {
     if (open) sfx.start()
   }, [round.id, open]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -396,7 +401,19 @@ export function RoundScreen({
     if (secondsLeft > 0 && secondsLeft <= 5) sfx.tick()
   }, [secondsLeft])
   useEffect(() => {
-    if (!survived) return
+    if (leadInLeft > 0 && leadInLeft <= 3) sfx.tick()
+  }, [leadInLeft])
+  // After a sudden-death reveal the round can arrive before this phone learns it lost:
+  // hold a neutral "and the winner is…" for a moment so a loser never sees "you won".
+  const [winnerShown, setWinnerShown] = useState<string | null>(null)
+  const sdRevealed = revealed && round.sudden_death
+  useEffect(() => {
+    if (!sdRevealed) return
+    const timer = setTimeout(() => setWinnerShown(round.id), 2000)
+    return () => clearTimeout(timer)
+  }, [sdRevealed, round.id])
+  useEffect(() => {
+    if (!survived || round.sudden_death) return
     // One short happy buzz on Android. Delayed: the round can arrive before this
     // phone learns it was eliminated, and the switch to the out screen cancels it.
     const timer = setTimeout(() => {
@@ -404,7 +421,12 @@ export function RoundScreen({
       sfx.survive()
     }, 700)
     return () => clearTimeout(timer)
-  }, [survived])
+  }, [survived, round.sudden_death])
+  useEffect(() => {
+    if (winnerShown !== round.id) return
+    navigator.vibrate?.([80, 60, 80])
+    sfx.survive()
+  }, [winnerShown, round.id])
 
   if (revealed && round.mode === 'cam') {
     return (
@@ -428,6 +450,43 @@ export function RoundScreen({
             </>
           )}
           Still here when the next round starts? You survived.
+        </p>
+      </XpWindow>
+    )
+  }
+
+  if (sdRevealed && winnerShown !== round.id) {
+    return (
+      <XpWindow title="Sudden death" tone="error">
+        <p className="sudden-banner">And the winner is…</p>
+        <p role="status">Watch the host screen!</p>
+      </XpWindow>
+    )
+  }
+
+  if (sdRevealed) {
+    return (
+      <XpWindow title="Sudden death: you won!">
+        <div className="result-safe">
+          <span className="safe-icon" aria-hidden="true">
+            <Icon name="check" size={24} stroke={3} />
+          </span>
+          <div>
+            <p className="big-line">You were the fastest!</p>
+            <p>You won the sudden death. Watch the host screen!</p>
+          </div>
+        </div>
+      </XpWindow>
+    )
+  }
+
+  if (leadIn) {
+    return (
+      <XpWindow title="Sudden death" tone="error">
+        <p className="sudden-banner">Sudden death</p>
+        <p>Fastest answer wins. The category shows when the countdown ends: type fast and press Send.</p>
+        <p className="countdown urgent tabular sudden-count" key={leadInLeft} aria-live="assertive">
+          {leadInLeft}
         </p>
       </XpWindow>
     )
@@ -466,7 +525,8 @@ export function RoundScreen({
   }
 
   return (
-    <XpWindow title={title}>
+    <XpWindow title={round.sudden_death ? 'Sudden death: fastest answer wins' : title} tone={round.sudden_death ? 'error' : undefined}>
+      {round.sudden_death && <p className="sudden-banner">Sudden death</p>}
       <p className="category-line">
         {round.mode === 'cam' ? 'Show on camera:' : 'Category:'} <strong>{round.category}</strong>
       </p>
@@ -488,7 +548,8 @@ export function RoundScreen({
           <span className="lock-check" aria-hidden="true">
             <Icon name="check" size={14} stroke={3.4} />
           </span>{' '}
-          Locked in: <strong>{answer.raw}</strong>. {timeUp ? 'Waiting for the reveal…' : 'Wait for the timer.'}
+          Locked in: <strong>{answer.raw}</strong>.{' '}
+          {round.sudden_death ? 'The fastest answer wins. Watch the host screen…' : timeUp ? 'Waiting for the reveal…' : 'Wait for the timer.'}
         </p>
       ) : timeUp ? (
         <p className="error">No answer was sent this round. Waiting for the reveal…</p>

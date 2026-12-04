@@ -39,6 +39,7 @@ function usePresets() {
 const SECONDS = [10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 300, 600]
 const MAX_SECONDS = 600 // the server accepts 5 to 600 seconds
 const GRACE_MS = 2000 // same grace the server gives late answers
+const SUDDEN_DEATH_MAX = 5 // offer sudden death when this many players or fewer are left
 
 /** Officer round controls: run the current round, start the next one, load more. */
 export function RoundsPanel({
@@ -73,7 +74,9 @@ export function RoundsPanel({
             : `Only ${alive} left, fewer than the target of ${target}. End the game with ${alive} ${alive === 1 ? 'winner' : 'winners'}, or undo the last round and play another.`}
         </p>
       )}
-      {running ? (
+      {running?.sudden_death ? (
+        <SuddenDeathRunning round={running} players={players} onChange={reload} />
+      ) : running ? (
         <RunningRound round={running} players={players} onChange={reload} />
       ) : (
         <>
@@ -96,6 +99,7 @@ export function RoundsPanel({
 
 function poisonLabel(r: RoundWithSecret) {
   const s = r.round_secrets
+  if (r.sudden_death) return 'none: fastest answer wins'
   if (!s) return r.mode === 'text' ? 'the most common answer (you pick it at the reveal)' : '(hidden)'
   return s.poison
 }
@@ -123,6 +127,10 @@ function NextRound({
   // any queued round can go next; the first one in the list until an officer picks another
   const [pickedId, setPickedId] = useState<string | null>(null)
   const round = drafts.find((r) => r.id === pickedId) ?? drafts[0] ?? null
+  // a few players left: offer sudden death (fastest answer wins) so the game ends with 1 winner
+  const [suddenDeath, setSuddenDeath] = useState(false)
+  const sdOffered = alive >= 2 && alive <= SUDDEN_DEATH_MAX
+  const sd = sdOffered && suddenDeath && round?.mode === 'text'
   if (!round) {
     return (
       <fieldset className="group">
@@ -134,7 +142,14 @@ function NextRound({
     )
   }
   async function start() {
-    if (timerOk && (await run('start_round', { p_round_id: round!.id, p_seconds: timer }))) onChange()
+    if (!timerOk) return
+    const ok = sd
+      ? await run('start_sudden_death', { p_round_id: round!.id, p_seconds: timer })
+      : await run('start_round', { p_round_id: round!.id, p_seconds: timer })
+    if (ok) {
+      setSuddenDeath(false)
+      onChange()
+    }
   }
   return (
     <fieldset className="group next-round">
@@ -146,9 +161,42 @@ function NextRound({
         {round.level && <span className={`level level-${round.level}`}>{LEVEL_LABEL[round.level]}</span>}{' '}
         · <strong>{round.category}</strong>
       </p>
-      <p className="secret">
-        Poison: <strong>{poisonLabel(round)}</strong>
-      </p>
+      {sd ? (
+        <p className="secret sudden-note">
+          <strong>Sudden death:</strong> the fastest answer from a player still in wins; everyone else still in goes out.
+        </p>
+      ) : (
+        <p className="secret">
+          Poison: <strong>{poisonLabel(round)}</strong>
+        </p>
+      )}
+      {sdOffered && (
+        <div className="sudden-option">
+          <label>
+            <input
+              type="checkbox"
+              checked={suddenDeath}
+              onChange={(e) => {
+                setSuddenDeath(e.target.checked)
+                setCustom(null)
+                setSeconds(e.target.checked ? 15 : 120)
+              }}
+            />{' '}
+            Play this as <strong>sudden death</strong> (only <span className="tabular">{alive}</span> left: fastest answer wins)
+          </label>
+          {suddenDeath && round.mode !== 'text' && (
+            <p className="error" role="alert">
+              Sudden death needs a text round. Pick a text round above, or add one (quick add, Text).
+            </p>
+          )}
+          {sd && (
+            <p className="hint">
+              Before you press Start, tell the finalists in Teams: keep the game page open on screen. Phones and the
+              host count down 3-2-1, then the category appears and the fastest answer wins. Undo round works as usual.
+            </p>
+          )}
+        </div>
+      )}
       <div className="row">
         <label htmlFor="round-seconds">Timer</label>
         <select
@@ -186,12 +234,14 @@ function NextRound({
           </>
         )}
         <button type="button" className="primary" disabled={busy || !timerOk} onClick={start}>
-          {busy ? 'Starting…' : `Start round ${round.number}`}
+          {busy ? 'Starting…' : sd ? `Start sudden death` : `Start round ${round.number}`}
         </button>
       </div>
       <p className="hint">
-        Starting locks the lobby. Players see the category and the timer right away.
-        {drafts.length > 1 &&
+        {sd
+          ? 'The round opens 5 seconds after you press Start, on every phone at once.'
+          : 'Starting locks the lobby. Players see the category and the timer right away.'}
+        {!sd && drafts.length > 1 &&
           ' Pick any queued round above. Narrow: few likely answers, so more players go out. Broad: many answers, so fewer go out.'}
       </p>
       {error && (
@@ -256,7 +306,7 @@ function PaceNote({
   const share = pace.before > 0 ? pace.out / pace.before : 0
   const toGo = target ? alive - target : null
   const advice =
-    toGo !== null && toGo <= 0
+    (toGo !== null && toGo <= 0) || alive <= 1
       ? null
       : share < 0.1
         ? 'Few went out: pick a Narrow round next (only a few likely answers, like a number from 1 to 10).'
@@ -414,6 +464,146 @@ function RunningRound({
   )
 }
 
+/** Officer view of a sudden-death round: answers in arrival order, trolls out, reveal the winner. */
+function SuddenDeathRunning({
+  round,
+  players,
+  onChange,
+}: {
+  round: RoundWithSecret
+  players: Player[]
+  onChange: () => void
+}) {
+  const now = useServerNow(250)
+  const { busy, error, run } = useAction()
+  const { answers, reload: reloadAnswers } = useAnswers(round.id, true)
+  const startsAt = round.started_at ? Date.parse(round.started_at) : now
+  const endsAt = round.ends_at ? Date.parse(round.ends_at) : now
+  const leadIn = round.status === 'open' && now < startsAt
+  const remaining = endsAt - now
+  const timerDone = round.status === 'closed' || remaining <= 0
+  const canReveal = round.status === 'closed' || now >= endsAt + GRACE_MS
+  const stillIn = players.filter((p) => p.status === 'alive')
+  const byId = new Map(players.map((p) => [p.id, p]))
+  // same order the server uses: earliest answer, then player id
+  const ranked = answers
+    .filter((a) => byId.get(a.player_id)?.status === 'alive')
+    .sort((a, b) => Date.parse(a.submitted_at) - Date.parse(b.submitted_at) || a.player_id.localeCompare(b.player_id))
+  const answered = new Set(ranked.map((a) => a.player_id))
+  const waiting = stillIn.filter((p) => !answered.has(p.id))
+  const everyoneIn = !timerDone && !leadIn && stillIn.length > 0 && waiting.length === 0
+  const winner = ranked[0]
+  const secs = (a: Answer) => ((Date.parse(a.submitted_at) - startsAt) / 1000).toFixed(2)
+
+  async function closeEarly() {
+    if (await run('close_round', { p_round_id: round.id })) onChange()
+  }
+  async function reveal() {
+    if (await run('reveal_sudden_death', { p_round_id: round.id })) onChange()
+  }
+  async function troll(a: Answer) {
+    if ((await run('eliminate_player', { p_player_id: a.player_id, p_reason: 'invalid' })) !== undefined) {
+      reloadAnswers()
+      onChange()
+    }
+  }
+
+  return (
+    <fieldset className="group running-round sudden-running">
+      <legend>Sudden death (round {round.number}) is {leadIn ? 'about to start' : timerDone ? 'waiting for the reveal' : 'running'}</legend>
+      <p className="round-title">
+        <span className="sudden-tag">Sudden death</span> · <strong>{round.category}</strong>
+      </p>
+      <dl className="stats">
+        <div>
+          <dt>{leadIn ? 'Opens in' : 'Time left'}</dt>
+          <dd className={`tabular big-timer${!timerDone && remaining < 5000 ? ' urgent' : ''}`}>
+            {leadIn ? `${Math.ceil((startsAt - now) / 1000)} s` : timerDone ? "Time's up" : formatCountdown(remaining)}
+          </dd>
+        </div>
+        <div>
+          <dt>Answered</dt>
+          <dd className="tabular">
+            {ranked.length} / {stillIn.length}
+          </dd>
+        </div>
+      </dl>
+      {everyoneIn && (
+        <p className="everyone-in" role="status">
+          Everyone still in has answered. Check the answers, then close and reveal.
+        </p>
+      )}
+      <div className="listview">
+        <table>
+          <caption className="visually-hidden">Answers, fastest first</caption>
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">Name</th>
+              <th scope="col">Answer</th>
+              <th scope="col">Time</th>
+              <th scope="col">
+                <span className="visually-hidden">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {ranked.map((a, i) => (
+              <tr key={a.player_id} className={i === 0 ? 'current' : undefined}>
+                <td className="tabular">{i + 1}</td>
+                <td>{byId.get(a.player_id)?.full_name}</td>
+                <td>{a.raw}</td>
+                <td className="tabular">{secs(a)} s</td>
+                <td>
+                  <ConfirmButton className="small" disabled={busy} confirmLabel="Rule out?" onConfirm={() => troll(a)}>
+                    Out: troll
+                  </ConfirmButton>
+                </td>
+              </tr>
+            ))}
+            {waiting.map((p) => (
+              <tr key={p.id}>
+                <td />
+                <td>{p.full_name}</td>
+                <td>
+                  <span className="hint">{leadIn ? 'waiting for the start' : timerDone ? 'no answer' : 'no answer yet'}</span>
+                </td>
+                <td />
+                <td />
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="hint">
+        Rule out a joke or off-category answer with <strong>Out: troll</strong> before the reveal: the next fastest then
+        wins. The host screen shows only how many answered until you reveal.
+      </p>
+      <div className="row">
+        {!timerDone && !leadIn && (
+          <button type="button" className={everyoneIn ? 'primary' : undefined} disabled={busy} onClick={closeEarly}>
+            {everyoneIn ? 'Close answers now' : 'Close answers early'}
+          </button>
+        )}
+        <button type="button" className="primary" disabled={busy || !canReveal} onClick={reveal}>
+          {busy
+            ? 'Revealing…'
+            : !canReveal
+              ? 'Reveal the winner (after the timer)'
+              : winner
+                ? `Reveal: ${byId.get(winner.player_id)?.full_name} wins (${winner.raw}, ${secs(winner)} s)`
+                : 'Reveal (nobody answered: everyone still in goes out)'}
+        </button>
+      </div>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </fieldset>
+  )
+}
+
 type Group = { normalized: string; sample: string; count: number; flag: 'poison' | 'check' | null }
 
 /** Rough English singular per word ("mangoes" -> "mango", "dogs" -> "dog") for the Check flag. */
@@ -560,6 +750,7 @@ const OUT_LABEL: Record<NonNullable<Player['eliminated_reason']>, string> = {
   invalid: 'Out: troll',
   cam: 'Out: cam',
   manual: 'Out: by hand',
+  sudden_death: 'Out: slower',
 }
 
 /** Officers only: every player in this round with their answer, sorted by answer so groups sit together. */
@@ -639,6 +830,11 @@ function RevealedRound({
   // undo brings back everyone out this round except answers an officer ruled out as trolls
   const undoable = players.filter((p) => p.eliminated_round_id === round.id && p.eliminated_reason !== 'invalid').length
   const alive = players.filter((p) => p.status === 'alive').length
+  // sudden death: the reveal stands while the players it took out are still out (Undo revives them)
+  const sdStands = players.some(
+    (p) => p.eliminated_round_id === round.id && (p.eliminated_reason === 'sudden_death' || p.eliminated_reason === 'no_answer'),
+  )
+  const sdWinner = sdStands && alive === 1 ? players.find((p) => p.status === 'alive') : undefined
 
   async function undo() {
     if ((await run('undo_round', { p_round_id: round.id })) !== undefined) onChange()
@@ -648,7 +844,19 @@ function RevealedRound({
     <fieldset className="group">
       <legend>Round {round.number} revealed</legend>
       <p>
-        The poison was <strong>{round.revealed_answer ?? 'none (no answer picked)'}</strong>. Out this round:{' '}
+        {round.sudden_death && !sdStands ? (
+          <>Sudden death undone: those players are back in. Play another sudden death.</>
+        ) : round.sudden_death ? (
+          <>
+            Sudden death winner: <strong>{sdWinner?.full_name ?? 'nobody (no answers)'}</strong>.
+            {sdWinner && ' Press End game to crown them.'}
+          </>
+        ) : (
+          <>
+            The poison was <strong>{round.revealed_answer ?? 'none (no answer picked)'}</strong>.
+          </>
+        )}{' '}
+        Out this round:{' '}
         <strong className="tabular">{out}</strong>. Still alive: <strong className="tabular">{alive}</strong>.
       </p>
       {round.mode === 'cam' && (
@@ -728,7 +936,10 @@ function RoundList({
             {rounds.map((r) => (
               <tr key={r.id} className={r.id === currentId ? 'current' : undefined}>
                 <td className="tabular">{r.number}</td>
-                <td>{r.mode === 'cam' ? 'Cam' : 'Text'}</td>
+                <td>
+                  {r.mode === 'cam' ? 'Cam' : 'Text'}
+                  {r.sudden_death && <span className="sudden-tag"> Sudden death</span>}
+                </td>
                 <td>{r.category}</td>
                 <td>
                   {r.status === 'draft' ? (

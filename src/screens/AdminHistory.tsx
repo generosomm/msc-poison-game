@@ -362,7 +362,7 @@ function RoundDetails({ summary: s }: { summary: Report['rounds'][number] }) {
     <details className="how-to round-report">
       <summary>
         <span>
-          Round {round.number} · {round.mode === 'cam' ? 'Camera' : 'Text'} · {round.category}
+          Round {round.number} · {round.sudden_death ? 'Sudden death' : round.mode === 'cam' ? 'Camera' : 'Text'} · {round.category}
         </span>
         <span className="round-meta">
           {s.revealed ? `${s.out.length} out · ${s.aliveAfter} left` : 'not revealed'}
@@ -370,10 +370,16 @@ function RoundDetails({ summary: s }: { summary: Report['rounds'][number] }) {
       </summary>
       <div className="round-report-body">
         <p>
-          Poison:{' '}
-          <strong>
-            {!s.revealed ? 'not revealed (the game ended during this round)' : (round.revealed_answer ?? 'none picked')}
-          </strong>
+          {round.sudden_death ? (
+            <strong>{s.revealed ? 'Sudden death: the fastest answer won' : 'Sudden death, not revealed'}</strong>
+          ) : (
+            <>
+              Poison:{' '}
+              <strong>
+                {!s.revealed ? 'not revealed (the game ended during this round)' : (round.revealed_answer ?? 'none picked')}
+              </strong>
+            </>
+          )}
           {' · '}
           <span className="tabular">{s.aliveBefore}</span> playing,{' '}
           {round.mode === 'text' && (

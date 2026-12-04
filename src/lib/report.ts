@@ -58,6 +58,7 @@ export const OUT_REASON: Record<NonNullable<Player['eliminated_reason']>, string
   invalid: 'troll or invalid answer',
   cam: 'poison on camera',
   manual: 'by an officer',
+  sudden_death: 'slower in sudden death',
 }
 
 /** Raw rows for one game. Answers load one round at a time to stay under the 1,000-row limit. */
@@ -158,7 +159,7 @@ export function buildReport({ game, rounds, players }: RawReport): Report {
   }
   const oneOfAKind: OneOfAKind[] = []
   for (const r of sorted) {
-    if (r.mode !== 'text' || r.status !== 'revealed') continue
+    if (r.mode !== 'text' || r.status !== 'revealed' || r.sudden_death) continue
     const outHere = out.filter((p) => p.eliminated_round_id === r.id)
     const trolls = new Set(outHere.filter((p) => p.eliminated_reason === 'invalid').map((p) => p.id))
     const poisonOut = new Set(outHere.filter((p) => p.eliminated_reason === 'poison').map((p) => p.id))

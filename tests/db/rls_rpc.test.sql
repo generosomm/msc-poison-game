@@ -493,6 +493,78 @@ do $$ begin
 end $$;
 reset role;
 
+-- Sudden death: 2 left (Juan p1 via b1, Maria p2 via b5). Fastest answer from a player still in wins.
+select pg_temp.as_user(pg_temp.id('a1'));
+insert into t select 'r8', (public.create_round(pg_temp.id('game'), 'text', 'Fruit', null)).id;
+insert into t select 'r9', (public.create_round(pg_temp.id('game'), 'cam', 'Pet', 'Dog')).id;
+insert into t select 'r10', (public.create_round(pg_temp.id('game'), 'text', 'Snack', null)).id;
+do $$
+declare n bigint := pg_temp.games_writes();
+begin
+  perform pg_temp.expect_error(format('select public.start_sudden_death(%L, 10)', pg_temp.id('r9')), 'sudden_death_text_only');
+  perform pg_temp.expect_error(format('select public.start_sudden_death(%L, 4)', pg_temp.id('r8')), 'invalid_duration');
+  perform public.start_sudden_death(pg_temp.id('r8'), 10);
+  assert pg_temp.games_writes() - n = 1, 'start_sudden_death writes games once';
+  assert (select sudden_death and started_at = now() + interval '5 seconds' and ends_at = started_at + interval '10 seconds'
+            from public.rounds where id = pg_temp.id('r8')), 'sudden death opens after a 5 s lead-in';
+  perform pg_temp.expect_error(format('select public.start_sudden_death(%L, 10)', pg_temp.id('r10')), 'other_round_running');
+end $$;
+reset role;
+select pg_temp.as_user(pg_temp.id('b1'));
+do $$ begin
+  perform pg_temp.expect_error(format('select public.start_sudden_death(%L, 10)', pg_temp.id('r10')), 'forbidden');
+  perform pg_temp.expect_error(format('select public.submit_answer(%L, ''mango'')', pg_temp.id('r8')), 'not_started');
+end $$;
+reset role;
+-- now() is frozen in this transaction: open the round and order the answers by hand
+update public.rounds set started_at = now() - interval '5 seconds' where id = pg_temp.id('r8');
+select pg_temp.as_user(pg_temp.id('b5'));
+select public.submit_answer(pg_temp.id('r8'), 'Mango');
+reset role;
+select pg_temp.as_user(pg_temp.id('b1'));
+select public.submit_answer(pg_temp.id('r8'), 'mango');
+reset role;
+update public.answers set submitted_at = now() - interval '3 seconds'
+ where round_id = pg_temp.id('r8') and player_id = pg_temp.id('p1');
+select pg_temp.as_user(pg_temp.id('a1'));
+do $$ begin
+  perform pg_temp.expect_error(format('select public.reveal_sudden_death(%L)', pg_temp.id('r8')), 'timer_running');
+  perform pg_temp.expect_error(format('select public.reveal_round(%L, ''{}''::text[])', pg_temp.id('r8')), 'sudden_death_round');
+  perform pg_temp.expect_error(format('select public.reveal_sudden_death(%L)', pg_temp.id('r7')), 'round_not_revealable');
+end $$;
+select public.close_round(pg_temp.id('r8'));
+do $$
+declare
+  n bigint := pg_temp.games_writes();
+  r jsonb;
+begin
+  r := public.reveal_sudden_death(pg_temp.id('r8'));
+  assert pg_temp.games_writes() - n = 1, 'sudden death reveal writes games once';
+  assert r = jsonb_build_object('winner', pg_temp.id('p1'), 'slower', 1, 'no_answer', 0), 'fastest wins: ' || r::text;
+  assert (select status = 'alive' from public.players where id = pg_temp.id('p1')), 'Juan still in';
+  assert (select eliminated_reason = 'sudden_death' and eliminated_round_id = pg_temp.id('r8')
+            from public.players where id = pg_temp.id('p2')), 'Maria out: slower';
+  assert (select alive_count = 1 from public.game_stats where game_id = pg_temp.id('game')), 'one left';
+  assert public.undo_round(pg_temp.id('r8')) = 1, 'undo brings the slower player back';
+  assert (select alive_count = 2 from public.game_stats where game_id = pg_temp.id('game')), 'two again';
+end $$;
+-- second sudden death: only Maria answers, so Juan is out for no answer
+select public.start_sudden_death(pg_temp.id('r10'), 10);
+reset role;
+update public.rounds set started_at = now() - interval '5 seconds' where id = pg_temp.id('r10');
+select pg_temp.as_user(pg_temp.id('b5'));
+select public.submit_answer(pg_temp.id('r10'), 'chips');
+reset role;
+update public.rounds set ends_at = now() - interval '10 seconds' where id = pg_temp.id('r10');
+select pg_temp.as_user(pg_temp.id('a1'));
+do $$ begin
+  assert public.reveal_sudden_death(pg_temp.id('r10')) = jsonb_build_object('winner', pg_temp.id('p2'), 'slower', 0, 'no_answer', 1),
+    'only answer wins, non-answerer out';
+  assert (select eliminated_reason = 'no_answer' from public.players where id = pg_temp.id('p1')), 'Juan out: no answer';
+  assert public.undo_round(pg_temp.id('r10')) = 1, 'undo second sudden death';
+end $$;
+reset role;
+
 -- Ending the game
 select pg_temp.as_user(pg_temp.id('a1'));
 insert into tc values ('before_end', pg_temp.games_writes());
