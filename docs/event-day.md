@@ -55,6 +55,14 @@ Remove one with `delete from public.admins where user_id = (select id from auth.
 9. **End**: **End game** (click twice). Phones show win or game over, the host screen shows the winners with confetti, and the officer page lists the winners with an **Export final roster CSV** button.
 10. Give each click a moment: don't press Reveal and the next Start in the same second (the realtime budget allows about one transition per second).
 
+## Two games, 1 winner each (decided Dec 5)
+
+1. **Game 1: text.** Create it (title like "MSC Poison Game: Text"), set **Number of winners** to 1, add text rounds (Ready-made rounds), open the lobby. Play until 1 is left.
+2. **When 2 are left** in the text game, a text round cannot split them (different answers: nobody out; same answer: both out). Do the tiebreak on camera in Teams (bato-bato-pick unless the committee picks sudden death), then click **Out** on the loser in **Players** and **End game**.
+3. **Everyone went out in one round** (the last few typed the same answer): press **Undo round** and play another round.
+4. **Game 2: cam.** After ending game 1, create game 2 ("MSC Poison Game: Cam"), set winners to 1, add camera rounds (quick add > **Camera round**, with the poison item), open the lobby. Players open the same link and type their name again; the same phone can join the new game. Cam officers mark outs by hand as usual; same tiebreak when 2 are left.
+5. Each game has its own report and **Awards** under **Past games and reports**.
+
 ## After the event (deadline: Jan 4, 2027, the 30-day promise in the privacy notice)
 
 1. Pick the certificate awards in the game report (**Awards**) and export the full report CSV, both before step 2 removes the answers.

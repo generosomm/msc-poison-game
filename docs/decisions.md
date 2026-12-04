@@ -16,3 +16,7 @@
 | Data privacy notice before joining | Christian's request; SDAO handled by Merwin | Christian, Merwin |
 | Core features first, extras after testing | Merwin to GC | Merwin |
 | Keep winners' names and each game's final results as a record; delete all other game data within 30 days (Dec 4) | Officers want past games and winners for reference (game history in /admin). Privacy notice updated before the event; SDAO to be told | Merwin |
+| Two separate games on Dec 5: one text-only game, then one cam-only game (Dec 5) | One prize per game, so more winners; each game gets its own report and awards | Merwin and Matthew |
+| 1 winner per game (Dec 5) | Set **Number of winners** to 1 in each game. If the last few all type the same answer, the whole group goes out; use **Undo round** and play another | Merwin and Matthew |
+| Tiebreak when 2 are left (Dec 5, not final) | In a text round two players either answer differently (nobody out) or the same (both out), so text alone cannot pick 1 winner. Leaning to bato-bato-pick on camera in Teams ("tried and true"); sudden death also raised. The officer then clicks **Out** on the loser and ends the game | Merwin and Matthew, to confirm |
+| Prize (open, Dec 5) | Certificates only, or more? Not decided | Merwin and Matthew, to confirm |
