@@ -24,6 +24,18 @@ Remove one with `delete from public.admins where user_id = (select id from auth.
 2. All admins signed in. Host screen readable in a test screen share. **Share the `/host` window only, never the whole screen**: the admin panel shows every poison.
 3. Supabase project awake (open the dashboard that morning).
 
+## Running the game (officer page `/admin`)
+
+1. **Host setup**: open `/host` in its own browser window and share **only that window** in Teams, with **Include computer sound** on. Click **Sound off** in the taskbar once so it says **Sound on**.
+2. **Lobby**: pick a join time limit (10 min is plenty) and **Open lobby**. The host screen shows the QR code and names as people join. A rude or fake name: **Remove** in the player list.
+3. **Rounds**: paste the approved list into **Add rounds** (one line per round). The **Next round** box always shows the next one with its poison: pick the timer (text 20 s, cam 30 s) and **Start**. Starting the first round locks the lobby.
+4. **Text round**: watch **Answers**. "Poison" groups go out on the reveal by themselves. "Check" = contains the poison word or a plural: click **Out: counts as poison** if it should count. Rude or joke answers: **Out: troll**. When the timer ends, the button turns into **Reveal the poison** (2 s after zero).
+5. **Cam round**: **Reveal** after the timer, then cam officers search each name showing the poison and click **Out**. Clicked the wrong person? **Revive** is in the same spot.
+6. **Mistakes and lag**: **Revive** one player, or **Undo round** to bring back everyone out in that round. If everyone is out, the page says so: Undo and play another round.
+7. **Player changed phones or browsers**: **Reset device**, then they enter the same name on the new device (works even with the lobby locked).
+8. **End**: **End game** (click twice). Phones show win or game over, the host screen shows the winners with confetti, and the officer page lists the winners with an **Export final roster CSV** button.
+9. Give each click a moment: don't press Reveal and the next Start in the same second (the realtime budget allows about one transition per second).
+
 ## After the event (deadline: Jan 4, 2027, the 30-day promise in the privacy notice)
 
 1. Export the final roster CSV if winners need it for prizes.

@@ -42,7 +42,7 @@ The player id is separate from the device session on purpose: if a phone dies or
 ## RPCs
 
 Player: `server_now()`, `join_game(full_name, consent)` (also rebinds a reset player), `submit_answer(round_id, text)`.
-Admin (each checks `is_admin()`): `set_lobby(open, deadline)`, `create_round(mode, category, poison, aliases)`, `start_round(round_id, seconds)`, `close_round`, `eliminate_answer_group(round_id, normalized)`, `reveal_round` (poison matches + non-submitters, one transaction), `eliminate_player`, `revive_player`, `undo_round`, `reset_player_device`, `end_game`.
+Admin (each checks `is_admin()`): `set_lobby(open, deadline)`, `create_round(mode, category, poison, aliases)`, `start_round(round_id, seconds)`, `close_round`, `eliminate_answer_group(round_id, normalized)`, `reveal_round` (poison matches + non-submitters, one transaction), `eliminate_player`, `revive_player`, `undo_round`, `reset_player_device`, `end_game`, and since migration 006 `delete_round` (drafts, renumbers), `remove_player` (fake or rude names), `round_results` (what `/host` may show: answered count; answer groups only after the reveal, only groups of 2+ or the poison, never troll groups).
 
 Rules inside the RPCs:
 - Timer is the server's `ends_at`; `submit_answer` refuses after `ends_at` + 2 s grace. Clients show a countdown corrected by `server_now()`.
