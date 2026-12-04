@@ -1512,3 +1512,59 @@ textarea {
     overflow-wrap: normal;
   }
 }
+
+/* ---------- officer: add rounds ---------- */
+.quick-round {
+  max-width: 560px;
+}
+
+.quick-round .hint {
+  margin: 0 0 2px;
+}
+
+.quick-round label {
+  margin-top: 4px;
+}
+
+/* Text / Camera picker: two joined XP buttons, the chosen one pressed in */
+.mode-switch {
+  display: flex;
+}
+
+.mode-switch button {
+  flex: 1 1 0;
+  min-width: 0;
+  border-radius: 0;
+}
+
+.mode-switch button:first-child {
+  border-radius: 3px 0 0 3px;
+}
+
+.mode-switch button + button {
+  margin-left: -1px;
+  border-radius: 0 3px 3px 0;
+}
+
+.mode-switch button[aria-pressed='true'] {
+  position: relative;
+  background: linear-gradient(180deg, #c9dbf7 0%, #e3ecfb 100%);
+  box-shadow: inset 0 2px 3px rgb(0 0 0 / 0.2);
+  color: #0a3fa8;
+  font-weight: 700;
+}
+
+.added-note {
+  color: #1f5f16;
+  font-weight: 700;
+}
+
+.bulk-toggle {
+  margin-top: 12px;
+}
+
+.bulk-rounds {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #d0d0bf;
+}

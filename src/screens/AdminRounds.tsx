@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { type FormEvent, useMemo, useRef, useState } from 'react'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { formatCountdown, useServerNow } from '../lib/clock'
 import { useAnswers } from '../lib/live'
@@ -72,7 +72,7 @@ function NextRound({
       <fieldset className="group">
         <legend>Next round</legend>
         <p className="empty">
-          {hasRounds ? 'All rounds are done. Add more below, or end the game.' : 'No rounds yet. Paste them below.'}
+          {hasRounds ? 'All rounds are done. Add more below, or end the game.' : 'No rounds yet. Add them below.'}
         </p>
       </fieldset>
     )
@@ -577,6 +577,118 @@ function RoundList({
 }
 
 function AddRounds({ gameId, onChange }: { gameId: string; onChange: () => void }) {
+  const [bulk, setBulk] = useState(false)
+  return (
+    <fieldset className="group">
+      <legend>Add rounds</legend>
+      <QuickRound gameId={gameId} onChange={onChange} />
+      <div className="row bulk-toggle">
+        <button type="button" className="small" aria-expanded={bulk} aria-controls="bulk-rounds" onClick={() => setBulk(!bulk)}>
+          {bulk ? 'Hide bulk add' : 'Bulk add (paste many rounds)'}
+        </button>
+      </div>
+      {bulk && <BulkRounds gameId={gameId} onChange={onChange} />}
+    </fieldset>
+  )
+}
+
+/** One round at a time: pick the type, type the category, press Enter. The type stays for the next one. */
+function QuickRound({ gameId, onChange }: { gameId: string; onChange: () => void }) {
+  const { busy, error, setError, run } = useAction()
+  const [mode, setMode] = useState<'text' | 'cam'>('text')
+  const [category, setCategory] = useState('')
+  const [poison, setPoison] = useState('')
+  const [added, setAdded] = useState<string | null>(null)
+  const categoryRef = useRef<HTMLInputElement>(null)
+  const ready = category.trim() !== '' && (mode === 'text' || poison.trim() !== '')
+
+  async function add(event: FormEvent) {
+    event.preventDefault()
+    if (!ready || busy) return
+    setError(null)
+    const ok = await run('create_round', {
+      p_game_id: gameId,
+      p_mode: mode,
+      p_category: category.trim(),
+      p_poison: mode === 'cam' ? poison.trim() : null,
+      p_aliases: [],
+    })
+    if (!ok) return
+    setAdded(`Added: ${mode === 'cam' ? 'Camera' : 'Text'} round, ${category.trim()}.`)
+    setCategory('')
+    setPoison('')
+    onChange()
+    categoryRef.current?.focus() // ready for the next one
+  }
+
+  function pick(next: 'text' | 'cam') {
+    setMode(next)
+    setAdded(null)
+    categoryRef.current?.focus()
+  }
+
+  return (
+    <form className="form quick-round" onSubmit={add}>
+      <div className="mode-switch" role="group" aria-label="Round type">
+        <button type="button" aria-pressed={mode === 'text'} onClick={() => pick('text')}>
+          Text round
+        </button>
+        <button type="button" aria-pressed={mode === 'cam'} onClick={() => pick('cam')}>
+          Camera round
+        </button>
+      </div>
+      <p className="hint">
+        {mode === 'text'
+          ? 'Players type an answer. The most common answer becomes the poison; you pick it at the reveal.'
+          : 'Players show an item on camera. Anyone showing the poison item is out.'}
+      </p>
+      <label htmlFor="quick-category">Category</label>
+      <input
+        id="quick-category"
+        ref={categoryRef}
+        maxLength={80}
+        autoComplete="off"
+        placeholder={mode === 'text' ? 'e.g. Fruit' : 'e.g. Musical instrument'}
+        value={category}
+        onChange={(e) => {
+          setCategory(e.target.value)
+          setAdded(null)
+        }}
+      />
+      {mode === 'cam' && (
+        <>
+          <label htmlFor="quick-poison">Poison item (players showing this are out)</label>
+          <input
+            id="quick-poison"
+            maxLength={80}
+            autoComplete="off"
+            placeholder="e.g. Guitar"
+            value={poison}
+            onChange={(e) => setPoison(e.target.value)}
+          />
+        </>
+      )}
+      <div className="row">
+        <button type="submit" className="primary" disabled={busy || !ready}>
+          {busy ? 'Adding…' : 'Add round'}
+        </button>
+        {added && (
+          <span role="status" className="added-note">
+            {added}
+          </span>
+        )}
+      </div>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </form>
+  )
+}
+
+/** Many rounds at once, pasted one per line (from a sheet works too). */
+function BulkRounds({ gameId, onChange }: { gameId: string; onChange: () => void }) {
   const { busy, error, setError, run } = useAction()
   const [text, setText] = useState('')
   const [progress, setProgress] = useState<string | null>(null)
@@ -603,8 +715,7 @@ function AddRounds({ gameId, onChange }: { gameId: string; onChange: () => void 
   }
 
   return (
-    <fieldset className="group">
-      <legend>Add rounds</legend>
+    <div id="bulk-rounds" className="bulk-rounds">
       <label htmlFor="round-paste">
         One round per line. Text round: <code>text | category</code> (the most common answer becomes the poison;
         you pick it at the reveal). Camera round: <code>cam | category | poison item</code>. You can paste straight
@@ -641,7 +752,7 @@ function AddRounds({ gameId, onChange }: { gameId: string; onChange: () => void 
           {error}
         </p>
       )}
-    </fieldset>
+    </div>
   )
 }
 
