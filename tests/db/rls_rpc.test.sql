@@ -226,6 +226,10 @@ do $$ begin
   assert pg_temp.games_writes() - (select cnt from tc where k = 'before_start') = 1, 'start_round writes games once';
   assert (select not lobby_open and phase = 'playing' from public.games where id = pg_temp.id('game')), 'lobby locked on start';
   perform pg_temp.expect_error(format('select public.reveal_round(%L)', pg_temp.id('r1')), 'timer_running');
+  -- the lobby cannot be reopened once a round has started; closing it again is fine
+  perform pg_temp.expect_error(format('select public.set_lobby(%L, true, null)', pg_temp.id('game')), 'game_started');
+  perform public.set_lobby(pg_temp.id('game'), false, null);
+  assert (select not lobby_open from public.games where id = pg_temp.id('game')), 'lobby still locked';
 end $$;
 reset role;
 

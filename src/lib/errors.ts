@@ -12,6 +12,7 @@ const MESSAGES: Record<string, string> = {
   forbidden: 'Only officers can do that.',
   game_already_active: 'A game is already running. End it before creating a new one.',
   game_not_found: 'That game has ended or no longer exists. Reload the page.',
+  game_started: 'The game has started, so the lobby stays locked. New players cannot join mid-game.',
   already_submitted: 'Your answer is already locked in. Only one answer per round.',
   time_up: "Time's up. Answers sent after the timer don't count.",
   round_not_open: 'This round is not taking answers right now.',
