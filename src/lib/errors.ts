@@ -24,7 +24,8 @@ const MESSAGES: Record<string, string> = {
   round_not_found: 'That round no longer exists. Reload the page.',
   other_round_running: 'Another round is still running. Reveal it first.',
   invalid_duration: 'Pick a timer between 5 and 300 seconds.',
-  invalid_poison: 'Each round needs a poison answer with letters or numbers.',
+  invalid_poison: 'A camera round needs a poison item with letters or numbers.',
+  poison_required: 'Pick the poison answer (tick it in the answer list) before revealing.',
   invalid_target: 'Pick a number of winners from 1 to 100, or leave it empty.',
   invalid_reason: 'Unknown elimination reason.',
 }

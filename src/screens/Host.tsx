@@ -181,8 +181,8 @@ function HostRound({ game, round, players }: { game: Game; round: Round; players
         <p className="host-category">{round.category}</p>
         {revealed ? (
           <div className="host-reveal">
-            <p className="host-label">The poison was…</p>
-            <p className="host-poison">{round.revealed_answer}</p>
+            <p className="host-label">{round.revealed_answer ? 'The poison was…' : 'No poison this round!'}</p>
+            {round.revealed_answer && <p className="host-poison">{round.revealed_answer}</p>}
             <p className="host-count">
               {round.mode === 'text' && results && (
                 <>

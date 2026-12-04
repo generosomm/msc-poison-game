@@ -218,7 +218,7 @@ function HowToPlay({ target }: { target: number | null }) {
       <summary>How to play</summary>
       <ol>
         <li>Each round shows a category, like "Fruit". Type one answer before the timer ends.</li>
-        <li>One answer is the secret poison. If yours matches it, you are out.</li>
+        <li>The most common answer is the poison. If everyone thinks like you, you are out, so pick one nobody else will.</li>
         <li>No answer in time also means you are out.</li>
         <li>In camera rounds, show your answer on camera instead. Officers check the call.</li>
         <li>
@@ -232,7 +232,7 @@ function HowToPlay({ target }: { target: number | null }) {
 }
 
 const OUT_REASON: Record<NonNullable<PlayerRow['eliminated_reason']>, string> = {
-  poison: 'Your answer matched the poison.',
+  poison: 'Your answer was the poison.',
   no_answer: 'No answer arrived before the timer ended.',
   invalid: 'An officer ruled your answer out.',
   cam: 'An officer saw the poison on your camera.',
@@ -303,7 +303,13 @@ function RoundScreen({
           <div>
             <p className="big-line">You survived!</p>
             <p>
-              The poison was <strong>{round.revealed_answer}</strong>.
+              {round.revealed_answer ? (
+                <>
+                  The poison was <strong>{round.revealed_answer}</strong>.
+                </>
+              ) : (
+                'No poison this round: everyone thought of something different.'
+              )}
               {alive !== null && (
                 <>
                   {' '}

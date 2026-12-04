@@ -387,6 +387,66 @@ do $$ begin
 end $$;
 reset role;
 
+-- S06 crowd poison: a text round with no preset poison; officers pick the group(s) at the reveal
+select pg_temp.as_user(pg_temp.id('a1'));
+insert into t select 'r6', (public.create_round(pg_temp.id('game'), 'text', 'Drink', null)).id;
+do $$ begin
+  assert (select count(*) from public.round_secrets where round_id = pg_temp.id('r6')) = 0, 'crowd round has no preset poison';
+  perform pg_temp.expect_error(format('select public.create_round(%L, ''cam'', ''Pet'', null)', pg_temp.id('game')), 'invalid_poison');
+end $$;
+select public.start_round(pg_temp.id('r6'), 10);
+reset role;
+select pg_temp.as_user(pg_temp.id('b1'));
+select public.submit_answer(pg_temp.id('r6'), 'Coke');
+do $$ begin
+  perform pg_temp.expect_error(format('select public.reveal_round(%L, array[''water''])', pg_temp.id('r6')), 'forbidden');
+end $$;
+reset role;
+select pg_temp.as_user(pg_temp.id('b5'));
+select public.submit_answer(pg_temp.id('r6'), 'coca cola');
+reset role;
+select pg_temp.as_user(pg_temp.id('b4'));
+select public.submit_answer(pg_temp.id('r6'), 'Water');
+reset role;
+update public.rounds set ends_at = now() - interval '10 seconds' where id = pg_temp.id('r6');
+select pg_temp.as_user(pg_temp.id('a1'));
+do $$
+declare
+  n bigint := pg_temp.games_writes();
+  r jsonb;
+begin
+  perform pg_temp.expect_error(format('select public.reveal_round(%L)', pg_temp.id('r6')), 'poison_required');
+  -- the officer merged "Coke" and "coca cola" into one poison: both out, Water safe
+  assert public.reveal_round(pg_temp.id('r6'), array['Coke', 'coca cola']) = '{"poison": 2, "no_answer": 0}'::jsonb, 'crowd reveal counts';
+  assert pg_temp.games_writes() - n = 1, 'crowd reveal writes games once';
+  assert (select revealed_answer in ('Coke', 'coca cola') from public.rounds where id = pg_temp.id('r6')), 'poison shown as a typed spelling';
+  assert (select status = 'alive' from public.players where id = pg_temp.id('p4')), 'Water survives';
+  assert (select count(*) from public.players where game_id = pg_temp.id('game') and eliminated_reason = 'poison' and eliminated_round_id = pg_temp.id('r6')) = 2, 'both spellings out';
+  r := public.round_results(pg_temp.id('r6'));
+  assert jsonb_array_length(r->'groups') = 2 and (r->'groups'->0->>'count')::int = 2 and (r->'groups'->0->>'poison')::boolean,
+    'host shows the merged spellings as one poison bar';
+  assert public.undo_round(pg_temp.id('r6')) = 2, 'undo crowd round';
+end $$;
+-- every answer different: the officer picks nothing, only non-answerers go out
+insert into t select 'r7', (public.create_round(pg_temp.id('game'), 'text', 'Snack', '')).id;
+select public.start_round(pg_temp.id('r7'), 10);
+reset role;
+select pg_temp.as_user(pg_temp.id('b1'));
+select public.submit_answer(pg_temp.id('r7'), 'chips');
+reset role;
+select pg_temp.as_user(pg_temp.id('b5'));
+select public.submit_answer(pg_temp.id('r7'), 'candy');
+reset role;
+update public.rounds set ends_at = now() - interval '10 seconds' where id = pg_temp.id('r7');
+select pg_temp.as_user(pg_temp.id('a1'));
+do $$ begin
+  assert public.reveal_round(pg_temp.id('r7'), '{}'::text[]) = '{"poison": 0, "no_answer": 1}'::jsonb, 'empty pick: only the non-answerer is out';
+  assert (select revealed_answer is null from public.rounds where id = pg_temp.id('r7')), 'no poison this round';
+  assert (select count(*) from public.round_secrets where round_id = pg_temp.id('r7')) = 0, 'no secret stored for an empty pick';
+  assert (select alive_count = 2 from public.game_stats where game_id = pg_temp.id('game')), 'counts after empty pick';
+end $$;
+reset role;
+
 -- Ending the game
 select pg_temp.as_user(pg_temp.id('a1'));
 insert into tc values ('before_end', pg_temp.games_writes());

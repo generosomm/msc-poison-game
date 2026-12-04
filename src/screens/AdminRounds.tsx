@@ -52,7 +52,7 @@ export function RoundsPanel({
 
 function poisonLabel(r: RoundWithSecret) {
   const s = r.round_secrets
-  if (!s) return '(hidden)'
+  if (!s) return r.mode === 'text' ? 'the most common answer (you pick it at the reveal)' : '(hidden)'
   return s.poison
 }
 
@@ -131,11 +131,38 @@ function RunningRound({
   const canReveal = round.status === 'closed' || now >= endsAt + GRACE_MS
   const alive = players.filter((p) => p.status === 'alive').length
 
+  // Crowd poison (S06): the groups that count as the poison. Until an officer
+  // touches a checkbox it follows the answers live: the most common group(s),
+  // or the preset poison spellings if this round has one.
+  const secret = round.round_secrets
+  const groups = useMemo(() => groupAnswers(answers, secret?.poison_keys ?? []), [answers, secret])
+  const outIds = useMemo(() => new Set(players.filter((p) => p.status === 'eliminated').map((p) => p.id)), [players])
+  const liveGroups = useMemo(
+    () => groups.filter((g) => !answers.filter((a) => a.normalized === g.normalized).every((a) => outIds.has(a.player_id))),
+    [groups, answers, outIds],
+  )
+  const autoPick = useMemo(() => {
+    if (secret) return new Set(liveGroups.filter((g) => g.flag === 'poison').map((g) => g.normalized))
+    const top = Math.max(0, ...liveGroups.map((g) => g.count))
+    return new Set(top >= 2 ? liveGroups.filter((g) => g.count === top).map((g) => g.normalized) : [])
+  }, [liveGroups, secret])
+  const [manual, setManual] = useState<{ roundId: string; keys: Set<string> } | null>(null)
+  const chosen = manual?.roundId === round.id ? manual.keys : autoPick
+  const picked = new Set(liveGroups.filter((g) => chosen.has(g.normalized)).map((g) => g.normalized))
+  const pickedCount = liveGroups.filter((g) => picked.has(g.normalized)).reduce((n, g) => n + g.count, 0)
+  function togglePick(key: string) {
+    const next = new Set(picked)
+    if (next.has(key)) next.delete(key)
+    else next.add(key)
+    setManual({ roundId: round.id, keys: next })
+  }
+
   async function closeEarly() {
     if (await run('close_round', { p_round_id: round.id })) onChange()
   }
   async function reveal() {
-    if (await run('reveal_round', { p_round_id: round.id })) onChange()
+    const args = round.mode === 'text' ? { p_round_id: round.id, p_poison_keys: [...picked] } : { p_round_id: round.id }
+    if (await run('reveal_round', args)) onChange()
   }
 
   return (
@@ -182,7 +209,13 @@ function RunningRound({
           </button>
         )}
         <button type="button" className="primary" disabled={busy || !canReveal} onClick={reveal}>
-          {busy ? 'Revealing…' : canReveal ? 'Reveal the poison' : 'Reveal (after the timer)'}
+          {busy
+            ? 'Revealing…'
+            : !canReveal
+              ? 'Reveal (after the timer)'
+              : round.mode === 'text' && picked.size === 0
+                ? 'Reveal (no poison this round)'
+                : 'Reveal the poison'}
         </button>
       </div>
       {error && (
@@ -192,7 +225,15 @@ function RunningRound({
       )}
       {round.mode === 'text' && (
         <>
-          <AnswerReview round={round} answers={answers} players={players} onChange={reloadAnswers} />
+          <AnswerReview
+            round={round}
+            groups={groups}
+            live={liveGroups}
+            picked={picked}
+            pickedCount={pickedCount}
+            onToggle={togglePick}
+            onChange={reloadAnswers}
+          />
           <PlayerAnswers round={round} answers={answers} players={players} />
         </>
       )}
@@ -233,20 +274,23 @@ function groupAnswers(answers: Answer[], keys: string[]): Group[] {
 
 function AnswerReview({
   round,
-  answers,
-  players,
+  groups,
+  live,
+  picked,
+  pickedCount,
+  onToggle,
   onChange,
 }: {
   round: RoundWithSecret
-  answers: Answer[]
-  players: Player[]
+  groups: Group[]
+  live: Group[]
+  picked: Set<string>
+  pickedCount: number
+  onToggle: (key: string) => void
   onChange: () => void
 }) {
   const { busy, error, run } = useAction()
-  const groups = useMemo(() => groupAnswers(answers, round.round_secrets?.poison_keys ?? []), [answers, round])
-  const outIds = useMemo(() => new Set(players.filter((p) => p.status === 'eliminated').map((p) => p.id)), [players])
-  const isOut = (g: Group) => answers.filter((a) => a.normalized === g.normalized).every((a) => outIds.has(a.player_id))
-  const poisonCount = groups.filter((g) => g.flag === 'poison').reduce((n, g) => n + g.count, 0)
+  const liveKeys = new Set(live.map((g) => g.normalized))
 
   async function eliminateGroup(g: Group) {
     if ((await run('eliminate_answer_group', { p_round_id: round.id, p_normalized: g.normalized })) !== undefined) onChange()
@@ -256,15 +300,16 @@ function AnswerReview({
     <div className="answer-review">
       <p>
         <strong>Answers</strong> ({groups.length} different, updates every 2 s).{' '}
-        {poisonCount > 0 && (
-          <span className="status out">
-            {poisonCount} will be out on reveal
-          </span>
+        {pickedCount > 0 ? (
+          <span className="status out">{pickedCount} will be out on reveal</span>
+        ) : (
+          groups.length > 0 && <span className="status waiting">No poison picked yet</span>
         )}
       </p>
       <p className="hint">
-        "Poison" groups are eliminated by the reveal. "Check" means the answer contains the poison word but is not an
-        exact match: eliminate it by hand if it should count. Use "Out: troll" for joke or rude answers.
+        1. <strong>Out: troll</strong> for joke, rude or off-category answers. 2. Tick <strong>Poison</strong> on the most
+        common answer (ticked for you; a tie ticks both). Tick its other spellings too, like mango + mangga + manggo, so
+        they count as one. 3. Reveal.
       </p>
       {error && (
         <p className="error" role="alert">
@@ -278,6 +323,7 @@ function AnswerReview({
           <table>
             <thead>
               <tr>
+                <th scope="col">Poison</th>
                 <th scope="col">Answer</th>
                 <th scope="col">Count</th>
                 <th scope="col">
@@ -286,30 +332,44 @@ function AnswerReview({
               </tr>
             </thead>
             <tbody>
-              {groups.map((g) => (
-                <tr key={g.normalized} className={g.flag ? `flag-${g.flag}` : undefined}>
-                  <td>
-                    {g.sample}
-                    {g.flag === 'poison' && <span className="status out">Poison</span>}
-                    {g.flag === 'check' && <span className="status waiting">Check</span>}
-                  </td>
-                  <td className="tabular">{g.count}</td>
-                  <td>
-                    {g.flag !== 'poison' && isOut(g) ? (
-                      <span className="status out">Out</span>
-                    ) : g.flag !== 'poison' && (
-                      <ConfirmButton
-                        className="small"
-                        disabled={busy}
-                        confirmLabel={`Eliminate ${g.count}?`}
-                        onConfirm={() => eliminateGroup(g)}
-                      >
-                        {g.flag === 'check' ? 'Out: counts as poison' : 'Out: troll'}
-                      </ConfirmButton>
-                    )}
-                  </td>
-                </tr>
-              ))}
+              {groups.map((g) => {
+                const isLive = liveKeys.has(g.normalized)
+                const isPicked = picked.has(g.normalized)
+                return (
+                  <tr key={g.normalized} className={isPicked ? 'flag-poison' : g.flag === 'check' ? 'flag-check' : undefined}>
+                    <td>
+                      <input
+                        type="checkbox"
+                        aria-label={`Poison: ${g.sample}`}
+                        checked={isPicked}
+                        disabled={!isLive}
+                        onChange={() => onToggle(g.normalized)}
+                      />
+                    </td>
+                    <td>
+                      {g.sample}
+                      {g.flag === 'check' && !isPicked && <span className="status waiting">Check</span>}
+                    </td>
+                    <td className="tabular">{g.count}</td>
+                    <td>
+                      {!isLive ? (
+                        <span className="status out">Out</span>
+                      ) : (
+                        !isPicked && (
+                          <ConfirmButton
+                            className="small"
+                            disabled={busy}
+                            confirmLabel={`Eliminate ${g.count}?`}
+                            onConfirm={() => eliminateGroup(g)}
+                          >
+                            Out: troll
+                          </ConfirmButton>
+                        )
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         )}
@@ -412,7 +472,7 @@ function RevealedRound({
     <fieldset className="group">
       <legend>Round {round.number} revealed</legend>
       <p>
-        The poison was <strong>{round.revealed_answer}</strong>. Out this round:{' '}
+        The poison was <strong>{round.revealed_answer ?? 'none (no answer picked)'}</strong>. Out this round:{' '}
         <strong className="tabular">{out}</strong>. Still alive: <strong className="tabular">{alive}</strong>.
       </p>
       {round.mode === 'cam' && (
@@ -526,7 +586,7 @@ function AddRounds({ gameId, onChange }: { gameId: string; onChange: () => void 
         p_game_id: gameId,
         p_mode: r.mode,
         p_category: r.category,
-        p_poison: r.poison,
+        p_poison: r.poison || null,
         p_aliases: r.aliases,
       })
       if (!ok) break
@@ -541,14 +601,15 @@ function AddRounds({ gameId, onChange }: { gameId: string; onChange: () => void 
     <fieldset className="group">
       <legend>Add rounds</legend>
       <label htmlFor="round-paste">
-        One round per line: <code>text | category | poison | other spellings; separated; by semicolons</code>. Use{' '}
-        <code>cam</code> instead of <code>text</code> for a camera round. You can paste straight from a sheet.
+        One round per line. Text round: <code>text | category</code> (the most common answer becomes the poison;
+        you pick it at the reveal). Camera round: <code>cam | category | poison item</code>. You can paste straight
+        from a sheet.
       </label>
       <textarea
         id="round-paste"
         rows={5}
         spellCheck={false}
-        placeholder={'text | NU-L Office | SDAO | student development and activities office\ncam | Musical instrument | Guitar'}
+        placeholder={'text | Fruit\ntext | NU-L Office\ncam | Musical instrument | Guitar'}
         value={text}
         onChange={(e) => setText(e.target.value)}
       />

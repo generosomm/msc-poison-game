@@ -3,9 +3,10 @@ export type RoundDraft = { mode: 'text' | 'cam'; category: string; poison: strin
 
 /**
  * Parses pasted rounds, one per line:
- *   text | NU-L Office | SDAO | student development and activities office; sdao office
- *   cam | Musical instrument | Guitar
- *   Fruit | Mango                      (mode left out = text)
+ *   text | Fruit                       (crowd poison: the most common answer, picked at the reveal)
+ *   cam | Musical instrument | Guitar  (cam rounds need the poison item)
+ *   Fruit                              (mode left out = text)
+ *   text | NU-L Office | SDAO | sdao office   (optional: a preset poison + spellings, pre-ticked at the reveal)
  * Blank lines and lines starting with # are skipped. Tabs work too (pasted from a sheet).
  */
 export function parseRounds(text: string) {
@@ -18,8 +19,12 @@ export function parseRounds(text: string) {
     let mode: RoundDraft['mode'] = 'text'
     if (/^(text|cam)$/i.test(parts[0] ?? '')) mode = parts.shift()!.toLowerCase() as RoundDraft['mode']
     const [category = '', poison = '', aliasText = ''] = parts
-    if (!category || !poison) {
-      errors.push(`Line ${i + 1}: needs at least a category and a poison answer.`)
+    if (!category || (mode === 'cam' && !poison)) {
+      errors.push(
+        mode === 'cam'
+          ? `Line ${i + 1}: a cam round needs a category and the poison item.`
+          : `Line ${i + 1}: needs a category.`,
+      )
       return
     }
     if (category.length > 80 || poison.length > 80) {
