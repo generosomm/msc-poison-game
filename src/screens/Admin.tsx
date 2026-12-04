@@ -3,7 +3,7 @@ import { XpWindow } from '../components/XpWindow'
 import { formatCountdown, serverNow, useServerNow } from '../lib/clock'
 import { downloadRosterCsv } from '../lib/csv'
 import { friendlyError } from '../lib/errors'
-import { useGameStats, useLatestGame, useRoster } from '../lib/live'
+import { useLatestGame, useRoster } from '../lib/live'
 import { useOfficer, useSession } from '../lib/session'
 import { supabase } from '../lib/supabase'
 import type { Game, Player } from '../lib/types'
@@ -83,10 +83,7 @@ function ControlPanel({ email }: { email: string }) {
       {loading ? (
         <p role="status">Loading game…</p>
       ) : active ? (
-        <>
-          <GameControls game={active} onChange={reload} />
-          <Roster game={active} />
-        </>
+        <ActiveGame game={active} onChange={reload} />
       ) : (
         <NewGame lastGame={game} onCreated={reload} />
       )}
@@ -133,10 +130,20 @@ const DEADLINE_OPTIONS = [
   { label: '30 minutes', minutes: 30 },
 ]
 
-function GameControls({ game, onChange }: { game: Game; onChange: () => void }) {
+/** One roster subscription per officer screen feeds both the counts and the table. */
+function ActiveGame({ game, onChange }: { game: Game; onChange: () => void }) {
+  const { players } = useRoster(game.id)
+  return (
+    <>
+      <GameControls game={game} players={players} onChange={onChange} />
+      <Roster title={game.title} players={players} />
+    </>
+  )
+}
+
+function GameControls({ game, players, onChange }: { game: Game; players: Player[]; onChange: () => void }) {
   const { busy, error, run } = useAction()
   const now = useServerNow()
-  const stats = useGameStats(game.id, true)
   const [minutes, setMinutes] = useState(10)
   const deadline = game.join_deadline ? Date.parse(game.join_deadline) : null
   const joinable = game.phase === 'lobby' && game.lobby_open && (deadline === null || now < deadline)
@@ -170,11 +177,11 @@ function GameControls({ game, onChange }: { game: Game; onChange: () => void }) 
       <dl className="stats">
         <div>
           <dt>Players</dt>
-          <dd className="tabular">{stats?.player_count ?? '…'}</dd>
+          <dd className="tabular">{players.length}</dd>
         </div>
         <div>
           <dt>Alive</dt>
-          <dd className="tabular">{stats?.alive_count ?? '…'}</dd>
+          <dd className="tabular">{players.filter((p) => p.status === 'alive').length}</dd>
         </div>
         <div>
           <dt>Lobby</dt>
@@ -221,8 +228,7 @@ const REASON_LABEL: Record<NonNullable<Player['eliminated_reason']>, string> = {
   manual: 'by officer',
 }
 
-function Roster({ game }: { game: Game }) {
-  const { players } = useRoster(game.id)
+function Roster({ title, players }: { title: string; players: Player[] }) {
   const { busy, error, run } = useAction()
   const [query, setQuery] = useState('')
   const q = query.trim().toLowerCase()
@@ -251,7 +257,7 @@ function Roster({ game }: { game: Game }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <button type="button" disabled={players.length === 0} onClick={() => downloadRosterCsv(players, game.title)}>
+        <button type="button" disabled={players.length === 0} onClick={() => downloadRosterCsv(players, title)}>
           Export CSV
         </button>
       </div>

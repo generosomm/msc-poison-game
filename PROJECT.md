@@ -54,7 +54,9 @@ Rules inside the RPCs:
 **Budget.** Supabase Free allows 100 realtime messages per second, and one change delivered to N subscribers counts as N messages. With ~85 clients, anything every player watches must change rarely. So since migration 004 only two tables are published (a DB test enforces this):
 
 - `games`: watched by everyone. It changes only on transitions: lobby open/lock/deadline, round start (`start_round`), round close and reveal (trigger), revivals (one statement-level trigger per RPC, not per row), end. About one message per client per transition.
-- `game_stats`: counts, plus a touch on device reset. Watched only by officer and host screens (roster refetch). Changes on every join and elimination.
+- `game_stats`: counts, plus a touch on device reset. Watched only by officer and host screens, one channel each (the roster refetch; counts are derived from the roster), with a 5 s roster poll as backup. Changes on every join and elimination.
+
+`games.updated_at` moves on every write to `games` (trigger, migration 005), so it is a reliable "re-read" signal. DB tests count writes to `games` per call (`pg_stat_xact_user_tables`): exactly one for set_lobby, start_round, close, reveal, undo, revive, end_game; zero for joins and eliminations. Keep it that way: two writes in one call doubles the burst.
 
 `players`, `rounds` and `answers` are not published. Players re-read their own row whenever `games.updated_at` changes and every 10 s (that poll is how a cam elimination reaches a phone), read counts every 15 s, and re-read `games` every 8 s as a safety net. S03 must follow the same rule: player screens read the current round when `games` changes; the officer answer review refreshes on a short poll while a round is open, not through a published table. Stress test confirms delivery at 80 players (A9).
 

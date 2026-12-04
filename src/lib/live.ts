@@ -86,9 +86,9 @@ export function useLatestGame() {
 const GAMES_FILTER = { table: 'games' }
 
 /**
- * Player and alive counts. Officer and host screens get them live; players
- * pass live = false and poll instead, so 80 joins do not become 80 x 80
- * realtime messages.
+ * Player and alive counts. Players pass live = false and poll, so 80 joins do
+ * not become 80 x 80 realtime messages. Officer and host screens count from
+ * useRoster instead, so each holds one game_stats channel, not two.
  */
 export function useGameStats(gameId: string | null, live: boolean) {
   const [stats, setStats] = useState<GameStats | null>(null)
@@ -123,7 +123,7 @@ export function useRoster(gameId: string | null) {
     if (!error && data) setPlayers(data as Player[])
   }, [gameId])
   const filter = gameId ? { table: 'game_stats', filter: `game_id=eq.${gameId}` } : null
-  useLiveQuery(gameId, load, filter)
+  useLiveQuery(gameId, load, filter, 5000) // poll: a nudge dropped mid-burst cannot leave it stale
   return { players: gameId ? players : [], reload: load }
 }
 

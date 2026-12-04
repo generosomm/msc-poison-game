@@ -33,6 +33,12 @@ exception
     end if;
 end $$;
 
+-- Writes to games in this transaction. Every write is one realtime message to
+-- every connected client, so each transition must write it exactly once.
+create function pg_temp.games_writes() returns bigint language sql as $$
+  select coalesce((select n_tup_upd from pg_stat_xact_user_tables where relid = 'public.games'::regclass), 0)
+$$;
+
 grant execute on all functions in schema pg_temp to authenticated, anon;
 
 insert into auth.users (id, aud, role, email, is_anonymous) values
@@ -118,14 +124,22 @@ do $$ begin
   perform pg_temp.expect_error('select public.join_game(''Officer Person'', true)', 'officer_session');
   assert (select count(*) from public.admins) = 1, 'admin sees own admin row';
 end $$;
-select public.set_lobby(pg_temp.id('game'), true, null);
 reset role;
 
--- Fan-out check: remember the games row version (ctid changes on every update;
--- now() is frozen in this transaction, so updated_at cannot show it).
-create temp table tc (k text primary key, c tid);
+-- Realtime budget: count games writes around each transition (tc holds counters).
+-- updated_at is backdated first so the lobby change must move it (migration 005).
+create temp table tc (k text primary key, cnt bigint);
 grant all on tc to authenticated, anon;
-insert into tc select 'lobby', ctid from public.games where id = pg_temp.id('game');
+update public.games set updated_at = '2000-01-01' where id = pg_temp.id('game');
+select pg_temp.as_user(pg_temp.id('a1'));
+insert into tc values ('before_lobby', pg_temp.games_writes());
+select public.set_lobby(pg_temp.id('game'), true, null);
+do $$ begin
+  assert pg_temp.games_writes() - (select cnt from tc where k = 'before_lobby') = 1, 'set_lobby writes games once';
+  assert (select updated_at = now() from public.games where id = pg_temp.id('game')), 'set_lobby moves updated_at';
+end $$;
+insert into tc values ('lobby', pg_temp.games_writes());
+reset role;
 
 -- Joining
 select pg_temp.as_user(pg_temp.id('b1'));
@@ -155,8 +169,7 @@ select pg_temp.as_user(pg_temp.id('b4'));
 insert into t select 'p4', (public.join_game('Ana Reyes', true)).id;
 reset role;
 do $$ begin
-  assert (select ctid from public.games where id = pg_temp.id('game')) = (select c from tc where k = 'lobby'),
-    'joins must not update games (fan-out)';
+  assert pg_temp.games_writes() = (select cnt from tc where k = 'lobby'), 'joins must not write games (fan-out)';
   assert (select player_count = 4 and alive_count = 4 from public.game_stats where game_id = pg_temp.id('game')), 'stats count joins';
 end $$;
 
@@ -191,8 +204,10 @@ reset role;
 
 -- Start round 1: lobby locks
 select pg_temp.as_user(pg_temp.id('a1'));
+insert into tc values ('before_start', pg_temp.games_writes());
 select public.start_round(pg_temp.id('r1'), 30);
 do $$ begin
+  assert pg_temp.games_writes() - (select cnt from tc where k = 'before_start') = 1, 'start_round writes games once';
   assert (select not lobby_open and phase = 'playing' from public.games where id = pg_temp.id('game')), 'lobby locked on start';
   perform pg_temp.expect_error(format('select public.reveal_round(%L)', pg_temp.id('r1')), 'timer_running');
 end $$;
@@ -238,12 +253,14 @@ select pg_temp.as_user(pg_temp.id('a1'));
 do $$ begin
   assert (select count(*) from public.answers where round_id = pg_temp.id('r1')) = 3, 'admin sees all answers';
 end $$;
+insert into tc values ('before_close', pg_temp.games_writes());
 select public.close_round(pg_temp.id('r1'));
 do $$
-declare c tid := (select ctid from public.games where id = pg_temp.id('game'));
+declare n bigint := pg_temp.games_writes();
 begin
+  assert n - (select cnt from tc where k = 'before_close') = 1, 'close_round writes games once';
   assert public.eliminate_answer_group(pg_temp.id('r1'), 'lol') = 1, 'troll group eliminated';
-  assert (select ctid from public.games where id = pg_temp.id('game')) = c, 'answer-group elimination must not update games';
+  assert pg_temp.games_writes() = n, 'answer-group elimination must not write games';
   assert public.reveal_round(pg_temp.id('r1')) = '{"poison": 1, "no_answer": 1}'::jsonb, 'reveal counts';
   assert (select status = 'eliminated' and eliminated_reason = 'poison' from public.players where id = pg_temp.id('p1')), 'p1 poison';
   assert (select status = 'alive' from public.players where id = pg_temp.id('p2')), 'p2 alive';
@@ -251,7 +268,7 @@ begin
   assert (select eliminated_reason = 'no_answer' from public.players where id = pg_temp.id('p4')), 'p4 no answer';
   assert (select alive_count = 1 and player_count = 4 from public.game_stats where game_id = pg_temp.id('game')), 'counts after reveal';
   assert (select revealed_answer = 'SDAO' from public.rounds where id = pg_temp.id('r1')), 'answer revealed';
-  assert (select ctid from public.games where id = pg_temp.id('game')) <> c, 'reveal nudges games';
+  assert pg_temp.games_writes() - n = 1, 'reveal writes games once';
   perform pg_temp.expect_error(format('select public.reveal_round(%L)', pg_temp.id('r1')), 'round_not_revealable');
 end $$;
 reset role;
@@ -265,18 +282,18 @@ reset role;
 -- Undo round 1, then manual eliminate / revive are idempotent
 select pg_temp.as_user(pg_temp.id('a1'));
 do $$
-declare c tid := (select ctid from public.games where id = pg_temp.id('game'));
+declare n bigint := pg_temp.games_writes();
 begin
   assert public.undo_round(pg_temp.id('r1')) = 3, 'undo revives 3';
-  assert (select ctid from public.games where id = pg_temp.id('game')) <> c, 'undo nudges games';
-  c := (select ctid from public.games where id = pg_temp.id('game'));
+  assert pg_temp.games_writes() - n = 1, 'undo writes games once';
+  n := pg_temp.games_writes();
   assert (select alive_count from public.game_stats where game_id = pg_temp.id('game')) = 4, 'all alive after undo';
   assert public.eliminate_player(pg_temp.id('p4'), 'cam') = true, 'eliminate once';
   assert public.eliminate_player(pg_temp.id('p4'), 'cam') = false, 'second eliminate is a no-op';
-  assert (select ctid from public.games where id = pg_temp.id('game')) = c, 'cam elimination must not update games';
+  assert pg_temp.games_writes() = n, 'cam elimination must not write games';
   assert (select alive_count from public.game_stats where game_id = pg_temp.id('game')) = 3, 'counted once';
   assert public.revive_player(pg_temp.id('p4')) = true, 'revive';
-  assert (select ctid from public.games where id = pg_temp.id('game')) <> c, 'revive nudges games';
+  assert pg_temp.games_writes() - n = 1, 'revive writes games once';
   assert (select alive_count from public.game_stats where game_id = pg_temp.id('game')) = 4, 'alive after revive';
 end $$;
 
@@ -309,7 +326,11 @@ reset role;
 
 -- Ending the game
 select pg_temp.as_user(pg_temp.id('a1'));
+insert into tc values ('before_end', pg_temp.games_writes());
 select public.end_game(pg_temp.id('game'));
+do $$ begin
+  assert pg_temp.games_writes() - (select cnt from tc where k = 'before_end') = 1, 'end_game writes games once';
+end $$;
 reset role;
 select pg_temp.as_user(pg_temp.id('b1'));
 do $$ begin
