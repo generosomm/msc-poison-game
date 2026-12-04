@@ -1,0 +1,276 @@
+-- Database rule tests. Run with: npm run test:db
+-- The runner wraps this file (and, before the first push, the migrations) in
+-- BEGIN ... ROLLBACK, so nothing is left behind. Any failed check aborts.
+-- Note: now() is frozen inside one transaction, so timer tests move ends_at by hand.
+
+create temp table t (k text primary key, v uuid);
+grant all on t to authenticated, anon;
+
+-- Switch identity like a real API request would.
+create function pg_temp.as_user(p_uid uuid) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', p_uid, 'role', 'authenticated')::text, true);
+  perform set_config('role', 'authenticated', true);
+end $$;
+
+create function pg_temp.id(p_k text) returns uuid language sql as $$ select v from t where k = p_k $$;
+
+-- Expect a call to fail with a given message.
+create function pg_temp.expect_error(p_sql text, p_msg text) returns void language plpgsql as $$
+begin
+  execute p_sql;
+  raise exception 'EXPECTED ERROR "%" BUT CALL SUCCEEDED: %', p_msg, p_sql using errcode = 'XX000';
+exception
+  when sqlstate 'XX000' then raise;
+  when others then
+    if sqlerrm not like '%' || p_msg || '%' then
+      raise exception 'EXPECTED "%" GOT "%" FROM %', p_msg, sqlerrm, p_sql using errcode = 'XX000';
+    end if;
+end $$;
+
+grant execute on all functions in schema pg_temp to authenticated, anon;
+
+insert into auth.users (id, aud, role, email, is_anonymous) values
+  ('00000000-0000-4000-8000-0000000000a1', 'authenticated', 'authenticated', 'admin@test.invalid', false),
+  ('00000000-0000-4000-8000-0000000000b1', 'authenticated', 'authenticated', null, true),
+  ('00000000-0000-4000-8000-0000000000b2', 'authenticated', 'authenticated', null, true),
+  ('00000000-0000-4000-8000-0000000000b3', 'authenticated', 'authenticated', null, true),
+  ('00000000-0000-4000-8000-0000000000b4', 'authenticated', 'authenticated', null, true),
+  ('00000000-0000-4000-8000-0000000000b5', 'authenticated', 'authenticated', null, true);
+insert into public.admins (user_id) values ('00000000-0000-4000-8000-0000000000a1');
+insert into t values
+  ('a1', '00000000-0000-4000-8000-0000000000a1'), ('b1', '00000000-0000-4000-8000-0000000000b1'),
+  ('b2', '00000000-0000-4000-8000-0000000000b2'), ('b3', '00000000-0000-4000-8000-0000000000b3'),
+  ('b4', '00000000-0000-4000-8000-0000000000b4'), ('b5', '00000000-0000-4000-8000-0000000000b5');
+
+-- Guard for future migrations: Supabase re-grants anon/authenticated on every new
+-- public table and function, so each new one must be locked down explicitly.
+do $$
+declare v_bad text;
+begin
+  select string_agg(c.relname, ', ') into v_bad
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity;
+  assert v_bad is null, 'tables without RLS: ' || coalesce(v_bad, '');
+
+  select string_agg(p.proname, ', ') into v_bad
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.proname <> 'server_now'
+     and has_function_privilege('anon', p.oid, 'execute');
+  assert v_bad is null, 'public functions executable by anon: ' || coalesce(v_bad, '');
+
+  select string_agg(p.proname, ', ') into v_bad
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'private' and p.proname <> 'is_admin'
+     and has_function_privilege('authenticated', p.oid, 'execute');
+  assert v_bad is null, 'private functions executable by authenticated: ' || coalesce(v_bad, '');
+
+  select string_agg(table_name || ':' || privilege_type, ', ') into v_bad
+    from information_schema.role_table_grants
+   where table_schema = 'public' and grantee in ('anon', 'authenticated')
+     and privilege_type <> 'SELECT';
+  assert v_bad is null, 'write grants to anon/authenticated: ' || coalesce(v_bad, '');
+end $$;
+
+-- Normalizer
+do $$ begin
+  assert private.normalize_answer('  Ñiño -- SDAO!! ') = 'nino sdao', 'normalize accents/punct';
+  assert private.normalize_answer('S.D.A.O.') = 's d a o', 'normalize dots';
+  assert char_length(private.normalize_answer(repeat('a', 80))) = 60, 'normalize cap 60';
+end $$;
+
+-- Not signed in (anon): may read games only, may call nothing else
+set local role anon;
+do $$ begin
+  perform pg_temp.expect_error('select * from public.players', 'permission denied');
+  perform pg_temp.expect_error('select public.join_game(''X Y'', true)', 'permission denied');
+  perform public.server_now();
+  perform count(*) from public.games;
+end $$;
+reset role;
+
+-- A non-admin signed-in player cannot use admin RPCs
+select pg_temp.as_user(pg_temp.id('b1'));
+do $$ begin
+  perform pg_temp.expect_error('select public.create_game()', 'forbidden');
+  perform pg_temp.expect_error('select public.join_game(''Juan Dela Cruz'', true)', 'no_active_game');
+  assert (select count(*) from public.admins) = 0, 'player sees no admins';
+end $$;
+reset role;
+
+-- Admin opens a game
+select pg_temp.as_user(pg_temp.id('a1'));
+insert into t select 'game', (public.create_game('Test')).id;
+do $$ begin
+  perform pg_temp.expect_error('select public.create_game()', 'game_already_active');
+  assert (select count(*) from public.admins) = 1, 'admin sees own admin row';
+end $$;
+select public.set_lobby(pg_temp.id('game'), true, null);
+reset role;
+
+-- Joining
+select pg_temp.as_user(pg_temp.id('b1'));
+insert into t select 'p1', (public.join_game('  Juan   Dela Cruz ', true)).id;
+do $$ begin
+  assert (public.join_game('Juan Dela Cruz', true)).id = pg_temp.id('p1'), 'rejoin same device returns same row';
+  assert (select full_name from public.players) = 'Juan Dela Cruz', 'name tidied';
+end $$;
+reset role;
+
+select pg_temp.as_user(pg_temp.id('b2'));
+do $$ begin
+  perform pg_temp.expect_error('select public.join_game(''juan dela cruz'', true)', 'name_taken');
+  perform pg_temp.expect_error('select public.join_game(''Maria Santos'', false)', 'consent_required');
+  perform pg_temp.expect_error('select public.join_game(''x'', true)', 'invalid_name');
+end $$;
+insert into t select 'p2', (public.join_game('Maria Santos', true)).id;
+do $$ begin
+  assert (select count(*) from public.players) = 1, 'player sees only own row';
+end $$;
+reset role;
+
+select pg_temp.as_user(pg_temp.id('b3'));
+insert into t select 'p3', (public.join_game('Pedro Penduko', true)).id;
+reset role;
+select pg_temp.as_user(pg_temp.id('b4'));
+insert into t select 'p4', (public.join_game('Ana Reyes', true)).id;
+reset role;
+
+-- Admin creates a draft text round; players cannot see drafts or secrets
+select pg_temp.as_user(pg_temp.id('a1'));
+insert into t select 'r1', (public.create_round(pg_temp.id('game'), 'text', 'NU-L Office', 'SDAO',
+  array['Student Development and Activities Office'])).id;
+do $$ begin
+  assert (select poison_keys from public.round_secrets where round_id = pg_temp.id('r1'))
+    @> array['sdao', 'student development and activities office'], 'poison keys normalized';
+  assert (select player_count from public.games where id = pg_temp.id('game')) = 4, 'player_count 4';
+end $$;
+reset role;
+
+select pg_temp.as_user(pg_temp.id('b1'));
+do $$ begin
+  assert (select count(*) from public.rounds) = 0, 'draft round hidden from players';
+  perform pg_temp.expect_error(format('select public.submit_answer(%L, ''x'')', pg_temp.id('r1')), 'round_not_open');
+end $$;
+reset role;
+
+-- Start round 1: lobby locks
+select pg_temp.as_user(pg_temp.id('a1'));
+select public.start_round(pg_temp.id('r1'), 30);
+do $$ begin
+  assert (select not lobby_open and phase = 'playing' from public.games where id = pg_temp.id('game')), 'lobby locked on start';
+  perform pg_temp.expect_error(format('select public.reveal_round(%L)', pg_temp.id('r1')), 'timer_running');
+end $$;
+reset role;
+
+select pg_temp.as_user(pg_temp.id('b5'));
+do $$ begin
+  perform pg_temp.expect_error('select public.join_game(''Late Joiner'', true)', 'lobby_closed');
+end $$;
+reset role;
+
+-- Answers
+select pg_temp.as_user(pg_temp.id('b1'));
+do $$ begin
+  assert public.submit_answer(pg_temp.id('r1'), 'SDAO!') = 'sdao', 'submit returns normalized';
+  perform pg_temp.expect_error(format('select public.submit_answer(%L, ''other'')', pg_temp.id('r1')), 'already_submitted');
+  assert (select count(*) from public.rounds) = 1, 'open round visible';
+  assert (select count(*) from public.round_secrets) = 0, 'secret hidden from player';
+  assert (select revealed_answer from public.rounds where id = pg_temp.id('r1')) is null, 'no answer before reveal';
+end $$;
+reset role;
+select pg_temp.as_user(pg_temp.id('b2'));
+select public.submit_answer(pg_temp.id('r1'), 'Registrar');
+do $$ begin
+  assert (select count(*) from public.answers) = 1, 'player sees only own answer';
+end $$;
+reset role;
+select pg_temp.as_user(pg_temp.id('b3'));
+select public.submit_answer(pg_temp.id('r1'), 'lol');
+do $$ begin
+  perform pg_temp.expect_error(format('select public.submit_answer(%L, ''   '')', pg_temp.id('r1')), 'invalid_answer');
+  perform pg_temp.expect_error(format('select public.reveal_round(%L)', pg_temp.id('r1')), 'forbidden');
+  perform pg_temp.expect_error(format('select public.eliminate_player(%L)', pg_temp.id('p1')), 'forbidden');
+  perform pg_temp.expect_error(format('update public.players set status = ''alive'' where id = %L', pg_temp.id('p3')), 'permission denied');
+  perform pg_temp.expect_error(format('insert into public.answers (round_id, player_id, raw, normalized) values (%L, %L, ''a'', ''a'')',
+    pg_temp.id('r1'), pg_temp.id('p3')), 'permission denied');
+end $$;
+reset role;
+-- p4 (Ana) does not answer
+
+-- Admin review + reveal
+select pg_temp.as_user(pg_temp.id('a1'));
+do $$ begin
+  assert (select count(*) from public.answers where round_id = pg_temp.id('r1')) = 3, 'admin sees all answers';
+end $$;
+select public.close_round(pg_temp.id('r1'));
+do $$ begin
+  assert public.eliminate_answer_group(pg_temp.id('r1'), 'lol') = 1, 'troll group eliminated';
+  assert public.reveal_round(pg_temp.id('r1')) = '{"poison": 1, "no_answer": 1}'::jsonb, 'reveal counts';
+  assert (select status = 'eliminated' and eliminated_reason = 'poison' from public.players where id = pg_temp.id('p1')), 'p1 poison';
+  assert (select status = 'alive' from public.players where id = pg_temp.id('p2')), 'p2 alive';
+  assert (select eliminated_reason = 'invalid' from public.players where id = pg_temp.id('p3')), 'p3 invalid';
+  assert (select eliminated_reason = 'no_answer' from public.players where id = pg_temp.id('p4')), 'p4 no answer';
+  assert (select alive_count = 1 and player_count = 4 from public.games where id = pg_temp.id('game')), 'counts after reveal';
+  assert (select revealed_answer = 'SDAO' from public.rounds where id = pg_temp.id('r1')), 'answer revealed';
+  perform pg_temp.expect_error(format('select public.reveal_round(%L)', pg_temp.id('r1')), 'round_not_revealable');
+end $$;
+reset role;
+
+select pg_temp.as_user(pg_temp.id('b2'));
+do $$ begin
+  perform pg_temp.expect_error(format('select public.submit_answer(%L, ''late'')', pg_temp.id('r1')), 'round_not_open');
+end $$;
+reset role;
+
+-- Undo round 1, then manual eliminate / revive are idempotent
+select pg_temp.as_user(pg_temp.id('a1'));
+do $$ begin
+  assert public.undo_round(pg_temp.id('r1')) = 3, 'undo revives 3';
+  assert (select alive_count from public.games where id = pg_temp.id('game')) = 4, 'all alive after undo';
+  assert public.eliminate_player(pg_temp.id('p4'), 'cam') = true, 'eliminate once';
+  assert public.eliminate_player(pg_temp.id('p4'), 'cam') = false, 'second eliminate is a no-op';
+  assert (select alive_count from public.games where id = pg_temp.id('game')) = 3, 'counted once';
+  assert public.revive_player(pg_temp.id('p4')) = true, 'revive';
+  assert (select alive_count from public.games where id = pg_temp.id('game')) = 4, 'alive after revive';
+end $$;
+
+-- Round 2: timer expiry is enforced by the server
+insert into t select 'r2', (public.create_round(pg_temp.id('game'), 'text', 'Fruit', 'Mango')).id;
+select public.start_round(pg_temp.id('r2'), 10);
+reset role;
+update public.rounds set ends_at = now() - interval '10 seconds' where id = pg_temp.id('r2');
+select pg_temp.as_user(pg_temp.id('b2'));
+do $$ begin
+  perform pg_temp.expect_error(format('select public.submit_answer(%L, ''apple'')', pg_temp.id('r2')), 'time_up');
+end $$;
+reset role;
+
+-- Device reset: a new device rejoins by name after lock, keeping the row
+select pg_temp.as_user(pg_temp.id('a1'));
+select public.reset_player_device(pg_temp.id('p2'));
+reset role;
+select pg_temp.as_user(pg_temp.id('b5'));
+do $$ begin
+  assert (public.join_game('maria santos', true)).id = pg_temp.id('p2'), 'rebound to existing player';
+  assert (select count(*) from public.players) = 1, 'new device sees its player row';
+end $$;
+reset role;
+select pg_temp.as_user(pg_temp.id('b2'));
+do $$ begin
+  assert (select count(*) from public.players) = 0, 'old device lost access';
+end $$;
+reset role;
+
+-- Ending the game
+select pg_temp.as_user(pg_temp.id('a1'));
+select public.end_game(pg_temp.id('game'));
+reset role;
+select pg_temp.as_user(pg_temp.id('b1'));
+do $$ begin
+  perform pg_temp.expect_error('select public.join_game(''Someone New'', true)', 'no_active_game');
+end $$;
+reset role;
+
+select 'ALL DB TESTS PASSED' as result;

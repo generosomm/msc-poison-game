@@ -44,7 +44,7 @@ Admin (each checks `is_admin()`): `set_lobby(open, deadline)`, `create_round(mod
 
 Rules inside the RPCs:
 - Timer is the server's `ends_at`; `submit_answer` refuses after `ends_at` + 2 s grace. Clients show a countdown corrected by `server_now()`.
-- Answer normalization: lowercase, trim, strip accents and punctuation, collapse spaces, max 40 characters. Same function in SQL and TS (unit tested).
+- Answer normalization: lowercase, trim, strip accents and punctuation, collapse spaces, max 60 characters (answers up to 60 typed characters). Lives only in SQL (`private.normalize_answer`); the server is the only judge.
 - Eliminations are idempotent (`where status = 'alive'`), so two admins clicking the same player is safe. `alive_count` is recomputed in the same transaction.
 
 ## Realtime

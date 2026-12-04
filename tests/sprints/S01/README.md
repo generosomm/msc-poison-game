@@ -1,11 +1,15 @@
-# S01 tests (plan, nothing written yet)
+# S01 tests
 
 | Acceptance | Test | How to run | State |
 | --- | --- | --- | --- |
-| Normalizer | `normalize.test.ts` (Vitest) | pending, set after scaffold | not written |
-| Admin-only RPCs refuse non-admin | `scripts/rls-check` against the dev Supabase project | pending | not written |
-| A5 secrecy | same script, as an anonymous player: select `round_secrets`, select others' `answers`, call `reveal_round` | pending | not written |
-| Anonymous player is not an officer | same script: anonymous session selects `admins`, `round_secrets`, all `players`; calls each admin RPC; all must return nothing or error | pending | not written |
-| Deploy loads on phone | manual: open Vercel URL on a real phone | manual | not run |
+| Normalizer | `tests/db/rls_rpc.test.sql` (first block) | `npm run test:db` | passing |
+| Admin-only RPCs refuse non-admins; players see only their own rows; secrets hidden (A5) | `tests/db/rls_rpc.test.sql` | `npm run test:db` | passing |
+| Join, lock, name rules, submit rules, reveal counts, undo, idempotent eliminate, device reset (early coverage for A2, A4, A6, A7, A8, A12) | `tests/db/rls_rpc.test.sql` | `npm run test:db` | passing |
+| Every public table has RLS; no public function executable by anon; no write grants (guard for future migrations) | `tests/db/rls_rpc.test.sql` (guard block) | `npm run test:db` | passing |
+| Anonymous player is not an officer over the real API | `scripts/api-smoke.mjs` | `npm run test:api` | passing |
+| Officer sign-in on `/admin` | manual, live site | needs Merwin's account | not run |
+| Deploy loads on a real phone | manual | open https://msc-poison-game.vercel.app/admin | not run (emulation only) |
 
-Coverage gaps: none known yet; the RLS script must run against a disposable dev project, never the event-day data.
+`npm run test:db` wraps the SQL in BEGIN ... ROLLBACK against the linked Supabase project, so it leaves no data. `-- --with-migrations` replays every migration (empty project only); `-- --migration <file>` tests one new migration against the live schema before `supabase db push`. Never run it during the live event.
+
+Gaps: concurrency is tested only sequentially. Simultaneous eliminations and submit-vs-reveal are protected by row locks (migration 002) and still need a two-client check in S05. Realtime delivery is covered in S05's stress test.

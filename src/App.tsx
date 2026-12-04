@@ -1,24 +1,24 @@
-const ROUTES: Record<string, string> = {
-  '/': 'Player',
-  '/admin': 'Admin',
-  '/host': 'Host',
-}
+import { XpWindow } from './components/XpWindow'
+import { Admin } from './screens/Admin'
 
 export default function App() {
-  const screen = ROUTES[window.location.pathname] ?? 'Not found'
+  const path = window.location.pathname.replace(/\/+$/, '') || '/'
 
   return (
     <main className="desktop">
-      <section className="window" aria-labelledby="title">
-        <header className="title-bar">
-          <h1 id="title">MSC Poison Game</h1>
-        </header>
-        <div className="window-body">
+      {path === '/admin' ? (
+        <Admin />
+      ) : path === '/' || path === '/host' ? (
+        <XpWindow title="MSC Poison Game">
+          <p>The game opens soon. Keep this link handy for the event.</p>
+        </XpWindow>
+      ) : (
+        <XpWindow title="Page not found">
           <p>
-            Setting up. <strong>{screen}</strong> screen coming soon.
+            This page does not exist. <a href="/">Go to the game</a>.
           </p>
-        </div>
-      </section>
+        </XpWindow>
+      )}
     </main>
   )
 }

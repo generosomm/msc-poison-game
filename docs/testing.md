@@ -20,3 +20,13 @@ Commands are pending until the app is scaffolded; record real ones here once the
 - A rendered button or success toast is not proof; check the database state or the other client's screen.
 - Viewport emulation is labelled as emulation, not device testing.
 - Stress test needs the Supabase anonymous sign-in rate limit raised first, or it fails at the limit and proves nothing.
+
+## Commands (verified Dec 4)
+
+| Command | What it does |
+| --- | --- |
+| `npm run test:db` | SQL rule tests on the linked project, rolled back afterwards |
+| `npm run test:db -- --with-migrations` | same, replaying all migrations first (empty project only) |
+| `npm run test:db -- --migration <file>` | same, applying one new migration first (test before `supabase db push --remote`) |
+| `npm run test:api` | public-API check as an anonymous player (creates one anonymous user) |
+| `npm run build` / `npm run lint` | type-check + build / oxlint |
