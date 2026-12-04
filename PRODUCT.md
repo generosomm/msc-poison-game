@@ -62,8 +62,10 @@ Team mode, open mic / speech-to-text, AI camera detection, Chrome extension, sou
 
 ## Inputs still needed from the committee
 
-- Round content: categories, poison answers, aliases (format in [event-day](docs/event-day.md))
-- Officer emails that get admin access
+Answered in the GC (Christian, Dec 4): the event runs **Dec 5, 7:00 to 9:00 PM**; the whole committee thinks of the round categories together; **every GC member becomes an officer**; the site loads on Android over Converge.
+
+- Round content: categories, poison answers, aliases (format in [event-day](docs/event-day.md)). The committee is still writing it; each round also needs its poison answer, not just the category.
+- Officer emails: one per GC member, still to collect
 - Privacy contact person and how long data is kept ([draft](docs/privacy-notice-draft.md))
 - MSC logo file if we show branding
 - How many winners end the game (proposed: host decides live, usually 1 to 5)
