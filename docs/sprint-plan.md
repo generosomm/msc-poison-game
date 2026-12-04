@@ -34,7 +34,7 @@ Where things stand (Dec 4, about 5 PM):
 Launch polish (Dec 4, about 9 PM, live): link preview image and tags for Teams/Messenger, flask icon, robots.txt + sitemap (`/admin` and `/host` noindex), real 404 for unknown paths, security headers with a CSP limited to this site + the Supabase project (realtime checked on live), officer/host code loaded only on their pages, phone touches (bubbling flask while waiting, lock-in stamp + buzz, survive bounce + delayed buzz, shake when out).
 
 Still open:
-1. Committee test run (proposed 9 PM, Dec 4) with 3 to 5 real phones. Also check there: lock-in stamp, survive and out screens, and that a poisoned phone never flashes "You survived!" before the out screen (only the waiting screens were seen in a browser after the polish).
+1. Committee test run (proposed 9 PM, Dec 4) with 3 to 5 real phones. Also check there on real phones: survive and out screens, and that a poisoned phone never flashes "You survived!" before the out screen. Cam rounds were tested in a browser on Dec 4 ([testing](testing.md)); try one with real cameras in the Teams call.
 2. GC answers: tie rule (default all tied out) and what happens when every answer is different (default: only non-answerers out).
 3. Merwin: change the "mscadmin" password that was posted in the GC; approve the round list (`private/rounds-draft.txt`, needs rewriting to categories only for text rounds).
 4. Real phone check (iPhone + PLDT, switching apps mid-round, A13) and host sound through Teams.

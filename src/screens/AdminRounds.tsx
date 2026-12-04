@@ -199,7 +199,7 @@ function RunningRound({
       {round.mode === 'cam' && (
         <p className="hint">
           Players show their answer on camera. Reveal when the timer ends, then mark everyone showing the poison as
-          Out in the player list.
+          Out in the player list. <JumpToRoster />
         </p>
       )}
       <div className="row">
@@ -479,7 +479,9 @@ function RevealedRound({
         <strong className="tabular">{out}</strong>. Still alive: <strong className="tabular">{alive}</strong>.
       </p>
       {round.mode === 'cam' && (
-        <p className="hint">Mark everyone who showed the poison as Out in the player list below.</p>
+        <p className="hint">
+          Mark everyone who showed the poison as Out in the player list below. <JumpToRoster />
+        </p>
       )}
       {alive === 0 && players.length > 0 && (
         <p className="error" role="alert">
@@ -640,5 +642,23 @@ function AddRounds({ gameId, onChange }: { gameId: string; onChange: () => void 
         </p>
       )}
     </fieldset>
+  )
+}
+
+/** Cam rounds: the player list is at the bottom of the page; jump straight to its search box. */
+function JumpToRoster() {
+  return (
+    <button
+      type="button"
+      className="small"
+      onClick={() => {
+        const search = document.getElementById('roster-search') as HTMLInputElement | null
+        search?.scrollIntoView({ block: 'center' })
+        search?.focus({ preventScroll: true })
+        search?.select() // type the next name straight away
+      }}
+    >
+      Find players to mark out
+    </button>
   )
 }

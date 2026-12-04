@@ -42,6 +42,8 @@ Game "Stress test (Claude)": 80 bots joined in a 5 s rush, 3 rounds (text, cam, 
 
 Crowd poison (Dec 4 evening, game "Crowd test (Claude)"): 100 bots + one real browser, crowd round (mango auto-ticked, mangga merged by hand, 34 out), no-poison round (only the 4 non-answerers out), cam round, end. 0 errors, every transition reached all 100 bots within 0.96 s, 700 realtime messages for 7 transitions.
 
+Cam rounds (Dec 4, about 8:30 PM, live site): officer on localhost, one phone-size browser on the live site, 20 bots; cam Fruit/Banana, text Color, cam Animal/Dog, revive, end. 0 bot errors. Found and fixed: (1) a browser holding a login deleted by the cleanup could not join ("Something went wrong", 409); it now starts a fresh login and retries (checked with that same stale login). (2) At a cam reveal every phone said "You survived!" before officers checked cameras; now "Keep it on camera, officers are checking" (checked). (3) A phone marked out took up to 10 s to notice; now 3 s polling during the camera check (measured: out screen within about 1 s of the click). Also seen working: lock-in stamp, text survive screen, host count going down live as officers mark players out. Test data deleted afterwards; a fresh empty "MSC Poison Game" was left in the lobby (closed).
+
 ## Click-testing officer + player in one browser
 
 Officer and player share browser storage on the same address, so use two origins: officer at `http://localhost:5173/admin`, player at `http://[::1]:5173/`. A private window works too. Test officer login: `TEST_OFFICER_EMAIL` / `TEST_OFFICER_PASSWORD` in `.env.local` (delete the account before the event).
