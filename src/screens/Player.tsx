@@ -129,16 +129,17 @@ function JoinForm({
     }
     const join = () => supabase.rpc('join_game', { p_full_name: name, p_consent: consent })
     let { data, error: joinError } = await join()
+    let loginError: { message?: string } | null = null
     if (joinError?.code === '23503') {
       // This browser still holds a login that was deleted (cleanup before the lobby
       // opened). Start a fresh anonymous login and try once more.
       await supabase.auth.signOut({ scope: 'local' })
-      const { error: retryError } = await supabase.auth.signInAnonymously()
-      if (!retryError) ({ data, error: joinError } = await join())
+      ;({ error: loginError } = await supabase.auth.signInAnonymously())
+      if (!loginError) ({ data, error: joinError } = await join())
     }
     setBusy(false)
     onBusy(false)
-    if (joinError) setError(friendlyError(joinError))
+    if (loginError || joinError) setError(friendlyError(loginError ?? joinError))
     else onJoined(data as PlayerRow)
   }
 
