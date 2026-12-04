@@ -94,6 +94,8 @@ a {
 
 .form {
   display: grid;
+  /* one column that is never wider than the window, whatever the phone's text size */
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
 
@@ -1373,6 +1375,29 @@ button.with-icon {
 fieldset,
 .desktop > .window {
   min-width: 0;
+}
+
+/* text boxes and menus shrink to fit their window instead of keeping their built-in width */
+input,
+select,
+textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* long names and answers with no spaces wrap inside the window instead of pushing it wider */
+.window-body {
+  overflow-wrap: break-word;
+}
+
+.error-dialog > div,
+.result-safe > div {
+  min-width: 0;
+}
+
+/* buttons that do not fit side by side go to the next line instead of off the screen */
+.actions {
+  flex-wrap: wrap;
 }
 
 /* phones (under 600px): a tighter officer panel and player window, nothing wider than the screen */

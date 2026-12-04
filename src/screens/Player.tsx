@@ -101,7 +101,7 @@ function useLobbyState(game: Game) {
   return { open, remainingMs: open && deadline !== null ? deadline - now : null }
 }
 
-function JoinForm({
+export function JoinForm({
   game,
   onJoined,
   onBusy,
@@ -209,7 +209,7 @@ function JoinForm({
   )
 }
 
-function Joined({
+export function Joined({
   game,
   player,
   onCamCheck,
@@ -328,7 +328,7 @@ const OUT_REASON: Record<NonNullable<PlayerRow['eliminated_reason']>, string> = 
   manual: 'An officer took you out of the game.',
 }
 
-function Eliminated({ player, round }: { player: PlayerRow; round: Round | null }) {
+export function Eliminated({ player, round }: { player: PlayerRow; round: Round | null }) {
   const thisRound = round && round.id === player.eliminated_round_id ? round : null
   useEffect(() => {
     // Buzz and sound only when it just happened, not on every reload of the out screen.
@@ -368,7 +368,7 @@ function Eliminated({ player, round }: { player: PlayerRow; round: Round | null 
   )
 }
 
-function RoundScreen({
+export function RoundScreen({
   game,
   player,
   round,
@@ -550,7 +550,7 @@ function AnswerForm({ roundId, onSent }: { roundId: string; onSent: () => void }
   )
 }
 
-function GameOver({ game, player }: { game: Game; player: PlayerRow }) {
+export function GameOver({ game, player }: { game: Game; player: PlayerRow }) {
   const stats = useGameStats(game.id, false, game.updated_at)
   const won = player.status === 'alive'
   useEffect(() => {

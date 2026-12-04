@@ -8,6 +8,8 @@
     <meta name="theme-color" content="#0a52c8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- start the connection to the game server while the page loads -->
+    <link rel="preconnect" href="https://nbbwmdjcbzgiggkhdbwc.supabase.co" crossorigin />
     <link rel="canonical" href="https://msc-poison-game.vercel.app/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="MSC NU Laguna" />
@@ -25,7 +27,8 @@
   </head>
   <body>
     <noscript>The MSC Poison Game needs JavaScript. Turn it on in your browser to play.</noscript>
-    <div id="root"></div>
+    <!-- shown until the app starts (same markup as the app's loading window), so phones see the game at once -->
+    <div id="root"><main class="desktop"><section class="window"><header class="title-bar"><h1>MSC Poison Game</h1></header><div class="window-body"><p role="status">Loading…</p></div></section></main></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
