@@ -28,8 +28,8 @@ Where things stand (Dec 4, about 5 PM):
 - Live: https://msc-poison-game.vercel.app (private repo `generosomm/msc-poison-game`, Vercel auto-deploys main). Supabase project `msc-poison-game`, migrations 001 to 009 applied, DB suite passes (`node scripts/test-db.mjs`).
 - Built and tested: join + privacy notice, lobby, text and cam rounds, answer review (troll/check), reveal, undo (keeps troll rulings), revive, remove, end + winners, host screen (sounds, confetti, every answer shown after the reveal with no names, compact layout), adjustable number of winners (target), officer "Every player's answer" list.
 - Tests: 80-bot and 100-bot runs, 0 errors, every transition under 1 s ([testing](testing.md)). Phone player count fix verified on the live site.
-- Officers: all 8 GC members have logins (`<firstname>@msc-poison-game.test`, passwords in `private/officer-logins.txt`); Merwin posted them in the GC (his call: all members are officers). Christian (yanvil19) has repo access.
-- No game is active. Test data to clear before the event with the cleanup SQL in [event-day](event-day.md): 100+ Stress Bot accounts, ended games ("Stress 100 (Claude)", "Count check (Claude)", Merwin's "MSC Poison Game" and older), the test officer `claude-test@msc-poison-game.test`.
+- Officers: all 8 GC members have logins (`<firstname>@msc-poison-game.app`, passwords in `private/officer-logins.txt`); Merwin posted them in the GC (his call: all members are officers). Christian (yanvil19) has repo access.
+- Cleaned Dec 4 about 8:30 PM (Merwin's go-ahead): all 12 ended test games, 223 anonymous test accounts and the test officer deleted; 0 games, 0 players. Officers: Merwin's Gmail + the 8 GC logins, renamed to `<firstname>@msc-poison-game.app` (same passwords; the GC pin still shows the old `.test` emails and needs reposting).
 
 Still open:
 1. Committee test run (proposed 9 PM, Dec 4) with 3 to 5 real phones.

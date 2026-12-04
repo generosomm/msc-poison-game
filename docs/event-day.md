@@ -11,12 +11,12 @@
 
 ## Officer logins
 
-Created Dec 4 (Merwin's go-ahead): logins for all 8 GC members: Amir, Christian, Ethan, Juliane, Lashawn, Matthew, Merwin and Nichole (`<firstname>@msc-poison-game.test`), already confirmed and on the officer list. Passwords live in `private/officer-logins.txt` (gitignored). Merwin decided to post the list in the committee GC, since every member is an officer; `private/gc-officer-logins.txt` has the ready message. Never post it anywhere players can see. Add more with `scripts/create-officers.mjs` (usage at the top of the file).
+Created Dec 4 (Merwin's go-ahead): logins for all 8 GC members: Amir, Christian, Ethan, Juliane, Lashawn, Matthew, Merwin and Nichole (`<firstname>@msc-poison-game.app`), already confirmed and on the officer list. Passwords live in `private/officer-logins.txt` (gitignored). Merwin decided to post the list in the committee GC, since every member is an officer; `private/gc-officer-logins.txt` has the ready message. Never post it anywhere players can see. Add more with `scripts/create-officers.mjs` (usage at the top of the file).
 
 ## Adding an officer by hand
 
 1. Supabase dashboard > Authentication > Users > Add user > Create new user, with their email and a password they choose, and **Auto Confirm User** ticked.
-2. Make them an officer (Merwin or Claude runs this):
+2. Make them an officer (Merwin runs this):
    `insert into public.admins (user_id) select id from auth.users where lower(email) = lower('<email>') and not is_anonymous;`
 3. They sign in at https://msc-poison-game.vercel.app/admin.
 
@@ -33,8 +33,6 @@ Remove one with `delete from public.admins where user_id = (select id from auth.
    delete from public.games where phase = 'ended';
    -- 3. leftover anonymous test accounts (ONLY before the lobby opens: real players are anonymous too)
    delete from auth.users where is_anonymous;
-   -- 4. the test officer (its admins row goes with it)
-   delete from auth.users where email = 'claude-test@msc-poison-game.test';
    ```
 
    Then create the real game and have **one** officer paste the approved rounds (two people pasting = every round twice). A second officer checks the list. Never run `npm run test:db` during the event.
@@ -59,7 +57,7 @@ Remove one with `delete from public.admins where user_id = (select id from auth.
 1. Export the final roster CSV if winners need it for prizes.
 2. Delete game data: `delete from public.games;` (cascades to rounds, secrets, players, answers).
 3. Delete anonymous player accounts: `delete from auth.users where is_anonymous;` (deleting players does not remove these).
-4. Delete the test officer `claude-test@msc-poison-game.test` if still there.
+4. (Done Dec 4: the test officer account is deleted.)
 5. Restore the paused Supabase project **ojt-hunter** (dashboard > project > Restore).
 
 ## Round content format

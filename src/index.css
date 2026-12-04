@@ -1085,3 +1085,102 @@ input.narrow {
   margin-top: 4px;
   font-size: 1rem;
 }
+
+/* ---------- phone fun: waiting flask, lock-in stamp, survive bounce, out shake ---------- */
+.flask {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 10px;
+}
+
+.flask img {
+  display: block;
+}
+
+.flask span {
+  position: absolute;
+  left: 50%;
+  top: 30px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #7ed957;
+  opacity: 0;
+}
+
+.lock-check {
+  display: inline-grid;
+  place-items: center;
+  width: 1.4em;
+  height: 1.4em;
+  border-radius: 50%;
+  background: #2e7d22;
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.875em;
+  vertical-align: 0.05em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .flask img {
+    animation: flask-bob 2.4s ease-in-out infinite;
+  }
+  .flask span {
+    animation: bubble-up 2.4s ease-out infinite;
+  }
+  .flask span:nth-of-type(2) {
+    margin-left: -12px;
+    animation-delay: 0.8s;
+  }
+  .flask span:nth-of-type(3) {
+    margin-left: 8px;
+    animation-delay: 1.6s;
+  }
+  .locked-in {
+    animation: pop-in 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .lock-check {
+    animation: stamp 420ms cubic-bezier(0.34, 1.56, 0.64, 1) 80ms both;
+  }
+  .result-safe .safe-icon {
+    animation: stamp 520ms cubic-bezier(0.34, 1.56, 0.64, 1) 120ms both;
+  }
+  .error-dialog .error-icon {
+    animation: shake 480ms cubic-bezier(0.36, 0.07, 0.19, 0.97) 120ms both;
+  }
+  @keyframes flask-bob {
+    50% {
+      transform: translateY(-4px) rotate(-3deg);
+    }
+  }
+  @keyframes bubble-up {
+    0% {
+      opacity: 0;
+      transform: translate(-50%, 0) scale(0.6);
+    }
+    20% {
+      opacity: 0.9;
+    }
+    100% {
+      opacity: 0;
+      transform: translate(-50%, -34px) scale(1.1);
+    }
+  }
+  @keyframes stamp {
+    from {
+      opacity: 0;
+      transform: scale(2.2);
+    }
+  }
+  @keyframes shake {
+    20%,
+    60% {
+      transform: translateX(-5px);
+    }
+    40%,
+    80% {
+      transform: translateX(5px);
+    }
+  }
+}

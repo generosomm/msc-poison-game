@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /host
+
+Sitemap: https://msc-poison-game.vercel.app/sitemap.xml

@@ -57,6 +57,7 @@ export function Player() {
   if (!game || game.phase === 'ended') {
     return (
       <XpWindow title="MSC Poison Game">
+        <Flask />
         <p>
           {game?.phase === 'ended'
             ? 'This game has ended. Thanks for playing!'
@@ -68,6 +69,18 @@ export function Player() {
 
   if (!player) return <JoinForm game={game} onJoined={setPlayer} onBusy={setJoining} />
   return <Joined game={game} player={player} />
+}
+
+// A bubbling flask for the waiting screens.
+function Flask() {
+  return (
+    <div className="flask" aria-hidden="true">
+      <img src="/favicon.svg" alt="" width={72} height={72} />
+      <span />
+      <span />
+      <span />
+    </div>
+  )
 }
 
 function useLobbyState(game: Game) {
@@ -187,6 +200,7 @@ function Joined({ game, player }: { game: Game; player: PlayerRow }) {
 
   return (
     <XpWindow title="New hardware found">
+      <Flask />
       <p>
         <strong>{player.full_name}</strong>, you&apos;re in!
       </p>
@@ -292,8 +306,12 @@ function RoundScreen({
   const remaining = endsAt - now
   const timeUp = round.status !== 'open' || remaining <= 0
   const title = `Round ${round.number}: ${round.category}`
+  const revealed = round.status === 'revealed'
+  useEffect(() => {
+    if (revealed) navigator.vibrate?.(60) // one short happy buzz on Android
+  }, [revealed])
 
-  if (round.status === 'revealed') {
+  if (revealed) {
     return (
       <XpWindow title={`Round ${round.number} complete`}>
         <div className="result-safe">
@@ -345,6 +363,9 @@ function RoundScreen({
         </p>
       ) : answer ? (
         <p className="locked-in">
+          <span className="lock-check" aria-hidden="true">
+            ✓
+          </span>{' '}
           Locked in: <strong>{answer.raw}</strong>. {timeUp ? 'Waiting for the reveal…' : 'Wait for the timer.'}
         </p>
       ) : timeUp ? (
@@ -374,6 +395,7 @@ function AnswerForm({ roundId, onSent }: { roundId: string; onSent: () => void }
       if (rpcError.message.includes('already_submitted')) onSent()
       return
     }
+    navigator.vibrate?.(30)
     onSent()
   }
 
