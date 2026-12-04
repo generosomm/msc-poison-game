@@ -291,6 +291,7 @@ function AnswerReview({
 }) {
   const { busy, error, run } = useAction()
   const liveKeys = new Set(live.map((g) => g.normalized))
+  const pickedNames = live.filter((g) => picked.has(g.normalized)).map((g) => g.sample)
 
   async function eliminateGroup(g: Group) {
     if ((await run('eliminate_answer_group', { p_round_id: round.id, p_normalized: g.normalized })) !== undefined) onChange()
@@ -301,7 +302,9 @@ function AnswerReview({
       <p>
         <strong>Answers</strong> ({groups.length} different, updates every 2 s).{' '}
         {pickedCount > 0 ? (
-          <span className="status out">{pickedCount} will be out on reveal</span>
+          <span className="status out">
+            {pickedNames.join(' + ')}: {pickedCount} will be out on reveal
+          </span>
         ) : (
           groups.length > 0 && <span className="status waiting">No poison picked yet</span>
         )}
