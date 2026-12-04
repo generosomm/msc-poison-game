@@ -164,8 +164,8 @@ function JoinForm({
         </p>
       ) : (
         <p className="notice-closed">
-          Joining is closed for new players. Already joined on another phone? Ask an officer to reset your device,
-          then enter the exact same name.
+          Joining isn&apos;t open right now. Waiting for the host to open the lobby? Keep this page open: it updates by
+          itself. Already joined on another phone? Ask an officer to reset your device, then enter the exact same name.
         </p>
       )}
       <form className="form" onSubmit={onSubmit}>
