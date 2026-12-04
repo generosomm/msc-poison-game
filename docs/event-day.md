@@ -20,7 +20,7 @@ Remove one with `delete from public.admins where user_id = (select id from auth.
 
 ## Before the lobby opens
 
-1. Stress-test players deleted, test game "Test run (Claude)" ended/deleted, test officer `claude-test@msc-poison-game.test` deleted (Supabase > Authentication > Users), real game created, rounds loaded and checked by a second officer.
+1. Test data deleted (run in the Supabase SQL editor, in this order): `delete from auth.users where id in (select auth_uid from public.players where full_name like 'Stress Bot %');` then `delete from public.games where phase = 'ended';` (removes the test, rehearsal and stress games with their players and answers). Never run `npm run test:db` during the event. Test game "Test run (Claude)" ended/deleted, test officer `claude-test@msc-poison-game.test` deleted (Supabase > Authentication > Users), real game created, rounds loaded and checked by a second officer.
 2. All admins signed in. Host screen readable in a test screen share. **Share the `/host` window only, never the whole screen**: the admin panel shows every poison.
 3. Supabase project awake (open the dashboard that morning).
 

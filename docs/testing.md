@@ -30,6 +30,13 @@ Commands are pending until the app is scaffolded; record real ones here once the
 | `npm run test:db -- --migration <file>` | same, applying one new migration first (test before `supabase db push --remote`) |
 | `npm run test:api` | public-API check as an anonymous player (creates one anonymous user) |
 | `npm run build` / `npm run lint` | type-check + build / oxlint |
+| `node --env-file=.env.local scripts/stress.mjs --bots 80 --poison-word mango` | 80 bot players join the open game, answer each text round (10% type the poison word, 5% skip), and report delivery times when the game ends. The officer runs the game in `/admin` meanwhile. Bot sessions are reused from `.stress-bots.json` (gitignored). |
+
+**Never run `npm run test:db` during the event**: it locks the live game row while it runs.
+
+## Stress test result (Dec 4, live project)
+
+Game "Stress test (Claude)": 80 bots joined in a 5 s rush, 3 rounds (text, cam, text), reveal, cam eliminations, undo, end. 0 errors. Officer page showed 80 players within 8 s of the start. Spread between the first and last bot seeing each transition: round start p95 0.23 s (max 0.29 s), reveal max 0.12 s, game end max 0.17 s. 640 realtime messages for 8 transitions (80 per transition), under the 100/s Free limit as long as two transitions are not clicked within the same second.
 
 ## Click-testing officer + player in one browser
 
