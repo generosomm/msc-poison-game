@@ -16,7 +16,7 @@ export function PrivacyNotice() {
         </p>
         <p>
           <strong>Why:</strong> to run the game, to check that players are attendees of the Teams meeting,
-          and to announce winners.
+          to announce winners, and to keep a record of MSC event results.
         </p>
         <p>
           <strong>Who sees it:</strong> MSC officers running the game. Winners&apos; names may be announced
@@ -24,7 +24,8 @@ export function PrivacyNotice() {
           the data for us.
         </p>
         <p>
-          <strong>How long:</strong> we delete all game data within 30 days after the event.
+          <strong>How long:</strong> we keep winners&apos; names and each game&apos;s final results as a record of MSC
+          events; all other game data is deleted within 30 days.
         </p>
         <p>
           <strong>Your choices:</strong> joining is voluntary. To have your data removed, contact the MSC

@@ -1,6 +1,6 @@
 # Privacy notice (DRAFT for SDAO review)
 
-**The text players actually see is `src/content/PrivacyNotice.tsx`; review that file, not the draft below.** Live since S02 with retention **30 days** and contact **MSC Gaming Committee officers via the event Teams chat** (Merwin, Dec 4). Deletion steps: `docs/event-day.md` > After the event.
+**The text players actually see is `src/content/PrivacyNotice.tsx`; review that file, not the draft below.** Live since S02. Retention changed Dec 4 (Merwin): **winners' names and each game's final results are kept as a record of MSC events; all other game data is deleted within 30 days** (was: all data within 30 days). Tell SDAO about this change in the review and contact **MSC Gaming Committee officers via the event Teams chat** (Merwin, Dec 4). Deletion steps: `docs/event-day.md` > After the event.
 
 For SDAO: Supabase Auth also logs IP addresses and request metadata for sign-ins (including anonymous ones). The live notice does not mention this yet; decide whether it should.
 

@@ -84,4 +84,13 @@ One answer per round, typed in the site. No answer before the timer = eliminated
 - In `/admin`, open **Past games and reports** (bottom of the panel) and click the game. The report shows the winners, players left after each round, every round (poison, top answers, who went out) and every player's result.
 - Click **Export full report (CSV)** and keep the file: one row per player with their result and every answer.
 - Never run the cleanup SQL above after the event; it deletes ended games and their reports.
-- The privacy notice promises to delete all game data within 30 days after the event. Do that (or follow whatever retention the notice says at the time) once the reports are exported.
+- Retention (privacy notice, changed Dec 4): **keep winners' names and each game's final results; delete all other game data within 30 days** (by Jan 4, 2027). Before then:
+  1. Export the full report CSV if you want it, then cut it down to the winners and the round results (delete the other players' rows and the answer columns), or delete the file.
+  2. In Supabase > SQL Editor, for each finished game (its id is in the report's address, `#report-<id>`):
+
+     ```sql
+     delete from public.answers where round_id in (select id from public.rounds where game_id = '<game id>');
+     delete from public.players where game_id = '<game id>' and status <> 'alive';
+     ```
+
+     The report then keeps the winners, each round's category and poison, and the game's date. Per-round answer counts and the eliminated players' names are gone, as the notice promises.

@@ -15,3 +15,4 @@
 | Windows XP-inspired theme, this event only | Lashawn's pick | Lashawn |
 | Data privacy notice before joining | Christian's request; SDAO handled by Merwin | Christian, Merwin |
 | Core features first, extras after testing | Merwin to GC | Merwin |
+| Keep winners' names and each game's final results as a record; delete all other game data within 30 days (Dec 4) | Officers want past games and winners for reference (game history in /admin). Privacy notice updated before the event; SDAO to be told | Merwin |

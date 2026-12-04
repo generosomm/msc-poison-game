@@ -40,7 +40,7 @@ Still open:
 3. Merwin: change the "mscadmin" password that was posted in the GC; approve the round list (`private/rounds-draft.txt`, needs rewriting to categories only for text rounds).
 4. Real phone check (iPhone + PLDT, switching apps mid-round, A13) and host sound through Teams.
 5. Not measured: host reveal with many long answers (up to 60 characters). After an Undo the host still shows that round's bars with "0 out this round".
-6. After the event: restore the paused `ojt-hunter` Supabase project; delete game data within 30 days (privacy notice).
+6. After the event: restore the paused `ojt-hunter` Supabase project; within 30 days keep only winners and final results, delete the rest (privacy notice; steps in event-day.md > After the event).
 
 ## Pending decisions (do not block S01)
 
