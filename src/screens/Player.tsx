@@ -169,7 +169,7 @@ function JoinForm({
 
 function Joined({ game, player }: { game: Game; player: PlayerRow }) {
   const { remainingMs } = useLobbyState(game)
-  const stats = useGameStats(game.id, false)
+  const stats = useGameStats(game.id, false, game.updated_at)
   const round = useCurrentRound(game.phase === 'playing' ? game : null)
 
   if (player.status === 'eliminated') return <Eliminated player={player} round={round} />
@@ -401,7 +401,7 @@ function AnswerForm({ roundId, onSent }: { roundId: string; onSent: () => void }
 }
 
 function GameOver({ game, player }: { game: Game; player: PlayerRow }) {
-  const stats = useGameStats(game.id, false)
+  const stats = useGameStats(game.id, false, game.updated_at)
   if (player.status === 'alive') {
     return (
       <XpWindow title="Congratulations!">

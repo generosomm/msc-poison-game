@@ -93,7 +93,9 @@ const GAMES_FILTER = { table: 'games' }
  * not become 80 x 80 realtime messages. Officer and host screens count from
  * useRoster instead, so each holds one game_stats channel, not two.
  */
-export function useGameStats(gameId: string | null, live: boolean) {
+// nudge: phones pass games.updated_at, so the count refreshes the moment a
+// reveal, undo or revive lands (they do not watch game_stats themselves)
+export function useGameStats(gameId: string | null, live: boolean, nudge: string | null = null) {
   const [stats, setStats] = useState<GameStats | null>(null)
   const load = useCallback(async () => {
     if (!gameId) return
@@ -105,7 +107,7 @@ export function useGameStats(gameId: string | null, live: boolean) {
     if (!error) setStats(data)
   }, [gameId])
   const filter = gameId && live ? { table: 'game_stats', filter: `game_id=eq.${gameId}` } : null
-  useLiveQuery(gameId ? `stats:${gameId}:${live}` : null, load, filter, live ? undefined : 15000)
+  useLiveQuery(gameId ? `stats:${gameId}:${live}` : null, load, filter, live ? undefined : 15000, nudge)
   return gameId && stats?.game_id === gameId ? stats : null
 }
 
