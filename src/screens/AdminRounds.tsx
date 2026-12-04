@@ -400,6 +400,8 @@ function RevealedRound({
   const { busy, error, run } = useAction()
   const { answers } = useAnswers(round.mode === 'text' ? round.id : null, false)
   const out = players.filter((p) => p.eliminated_round_id === round.id).length
+  // undo brings back everyone out this round except answers an officer ruled out as trolls
+  const undoable = players.filter((p) => p.eliminated_round_id === round.id && p.eliminated_reason !== 'invalid').length
   const alive = players.filter((p) => p.status === 'alive').length
 
   async function undo() {
@@ -424,7 +426,7 @@ function RevealedRound({
       <div className="row">
         <ConfirmButton
           disabled={busy}
-          confirmLabel={`Revive all ${out}?`}
+          confirmLabel={`Revive ${undoable}?`}
           onConfirm={undo}
         >
           Undo round {round.number}

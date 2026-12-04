@@ -246,7 +246,8 @@ do $$ begin
 end $$;
 reset role;
 select pg_temp.as_user(pg_temp.id('b2'));
-select public.submit_answer(pg_temp.id('r1'), 'Registrar');
+-- an alias spelling of the poison: counts as poison, and shares its group on /host
+select public.submit_answer(pg_temp.id('r1'), 'Student Development and Activities Office');
 do $$ begin
   assert (select count(*) from public.answers) = 1, 'player sees only own answer';
 end $$;
@@ -283,18 +284,18 @@ begin
   assert n - (select cnt from tc where k = 'before_close') = 1, 'close_round writes games once';
   assert public.eliminate_answer_group(pg_temp.id('r1'), 'lol') = 1, 'troll group eliminated';
   assert pg_temp.games_writes() = n, 'answer-group elimination must not write games';
-  assert public.reveal_round(pg_temp.id('r1')) = '{"poison": 1, "no_answer": 1}'::jsonb, 'reveal counts';
+  assert public.reveal_round(pg_temp.id('r1')) = '{"poison": 2, "no_answer": 1}'::jsonb, 'reveal counts';
   assert (select status = 'eliminated' and eliminated_reason = 'poison' from public.players where id = pg_temp.id('p1')), 'p1 poison';
-  assert (select status = 'alive' from public.players where id = pg_temp.id('p2')), 'p2 alive';
+  assert (select eliminated_reason = 'poison' from public.players where id = pg_temp.id('p2')), 'p2 alias is poison';
   assert (select eliminated_reason = 'invalid' from public.players where id = pg_temp.id('p3')), 'p3 invalid';
   assert (select eliminated_reason = 'no_answer' from public.players where id = pg_temp.id('p4')), 'p4 no answer';
-  assert (select alive_count = 1 and player_count = 4 from public.game_stats where game_id = pg_temp.id('game')), 'counts after reveal';
+  assert (select alive_count = 0 and player_count = 4 from public.game_stats where game_id = pg_temp.id('game')), 'counts after reveal';
   assert (select revealed_answer = 'SDAO' from public.rounds where id = pg_temp.id('r1')), 'answer revealed';
   assert pg_temp.games_writes() - n = 1, 'reveal writes games once';
   -- groups: every answer (poison first, shown as the official answer), troll groups only counted;
-  -- groups + ruled_out + no_answer = 4 players in the round
+  -- groups + ruled_out + no_answer = 4 players in the round; both poison spellings are one group
   assert public.round_results(pg_temp.id('r1')) =
-    '{"status": "revealed", "answered": 3, "eliminated": 3, "no_answer": 1, "ruled_out": 1, "groups": [{"answer": "SDAO", "count": 1, "poison": true}, {"answer": "Registrar", "count": 1, "poison": false}]}'::jsonb,
+    '{"status": "revealed", "answered": 3, "eliminated": 4, "no_answer": 1, "ruled_out": 1, "groups": [{"answer": "SDAO", "count": 2, "poison": true}]}'::jsonb,
     'round_results after reveal';
   perform pg_temp.expect_error(format('select public.reveal_round(%L)', pg_temp.id('r1')), 'round_not_revealable');
 end $$;
@@ -311,8 +312,11 @@ select pg_temp.as_user(pg_temp.id('a1'));
 do $$
 declare n bigint := pg_temp.games_writes();
 begin
-  assert public.undo_round(pg_temp.id('r1')) = 3, 'undo revives 3';
+  assert public.undo_round(pg_temp.id('r1')) = 3, 'undo revives 3, not the troll';
   assert pg_temp.games_writes() - n = 1, 'undo writes games once';
+  assert (select status = 'eliminated' and eliminated_reason = 'invalid' from public.players where id = pg_temp.id('p3')),
+    'an officer ruling survives undo (its answer must stay off /host)';
+  assert public.revive_player(pg_temp.id('p3')) = true, 'officer can still revive the troll by hand';
   n := pg_temp.games_writes();
   assert (select alive_count from public.game_stats where game_id = pg_temp.id('game')) = 4, 'all alive after undo';
   assert public.eliminate_player(pg_temp.id('p4'), 'cam') = true, 'eliminate once';
