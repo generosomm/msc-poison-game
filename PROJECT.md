@@ -34,7 +34,7 @@ The player id is separate from the device session on purpose: if a phone dies or
 
 - **Anonymous players get Supabase's `authenticated` role too.** So no policy or RPC may treat "authenticated" as "officer". Every admin-only policy and RPC checks `is_admin()` (lookup in `admins`).
 - Admin RPCs: `revoke execute ... from anon, public`; grant only to `authenticated`, then check `is_admin()` inside.
-- Public email sign-ups disabled in Supabase Auth settings; officer accounts are created by hand.
+- Supabase's "allow new sign-ups" must stay **on**: turning it off also blocks anonymous sign-ins (tested Dec 4). Email sign-ups are neutralised instead: email confirmation is required, the built-in mailer only reaches team members, and a confirmed stranger is still just a non-admin. Officer accounts are created by hand in the dashboard. Auth settings live in `supabase/config.jsonc` and are applied with `supabase config push`.
 - `/host` is screen-shared, and the host is an admin, so the database would let it read secrets. `/host` code reads only `rounds.revealed_answer` and never queries `round_secrets`. This is a UI guard, not a database rule, so it is checked in review. On event day share the `/host` window, never the whole screen.
 
 ## RPCs
@@ -68,4 +68,6 @@ docs/           plan, sprints, testing, event day
 
 ## Environment
 
-`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (public by design; safe only because of RLS). The service-role key never goes in the frontend, Git or Vercel env for the app. `.env.local` stays gitignored.
+`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (public by design; safe only because of RLS). Set in `.env.local` and in Vercel for Production, Preview and Development. The secret / service-role key never goes in the frontend, Git or Vercel env for the app. `.env.local` stays gitignored; `.env.example` lists the names.
+
+Supabase project: `msc-poison-game`, ref `nbbwmdjcbzgiggkhdbwc`, region ap-southeast-1 (Singapore), Free plan, linked in `supabase/`. Anonymous sign-in rate limit raised to 300/hour/IP for the stress test.

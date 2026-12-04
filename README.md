@@ -24,4 +24,4 @@ npm run dev      # local dev server
 npm run build    # type-check + production build
 ```
 
-`.env.local` (gitignored) holds `SUPABASE_DB_PASSWORD` for the Supabase CLI. Never commit it or paste it anywhere. Supabase project: pending (free project limit; see sprint plan).
+Copy `.env.example` to `.env.local` and fill it in (already done on Merwin's PC). `SUPABASE_DB_PASSWORD` is for the Supabase CLI only: never commit it, paste it anywhere, or prefix it with `VITE_`. Supabase project `msc-poison-game` (Singapore) is linked in `supabase/`.
