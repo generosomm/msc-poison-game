@@ -9,7 +9,7 @@ Deadline: event on **Dec 5, 2026**. Order = build order. Each slice ends with so
 | S03 | Text round end to end: start, timer, submit, review groups (poison-word flag), reveal, auto-eliminate, live player result, reconnect refetch, host screen | A4, A6, A7, A13 | S02 | Implemented | [S03](sprints/S03.md) |
 | S04 | Cam round + safety tools: cam mode, name search eliminate, revive, undo round, end game + winners | A7, A8 | S03 | Implemented (built with S03) | [S03](sprints/S03.md) |
 | S05 | Event readiness: XP polish, 80-player stress test, real iPhone + PLDT check, committee test run | A9, A10 | S04 | In progress: 80- and 100-bot runs passed, polish done; real iPhone + PLDT check and committee run-through left | [testing](testing.md) |
-| S06 | Crowd poison: text rounds have no preset poison; officers tick the most common answer group(s) (spellings merged by hand) and reveal | A6 | S05 | Planned (decided Dec 4) | [S06](sprints/S06.md) |
+| S06 | Crowd poison: text rounds have no preset poison; officers tick the most common answer group(s) (spellings merged by hand) and reveal | A6 | S05 | Implemented (Dec 4 evening) | [S06](sprints/S06.md) |
 
 ## Cut list if we fall behind (cut in this order)
 
@@ -22,7 +22,7 @@ Never cut: join + lock, grouped review, reveal, revive, reconnect refetch, secre
 
 ## Current handoff
 
-**Next: build [S06 crowd poison](sprints/S06.md)** (Merwin, Dec 4 evening, tokens reset 6:30 PM). Merwin realized the app makes officers pick the poison, but the game he meant is: officers set only the category, the most common answer is the poison, officers take out trolls and merge spellings ("mango", "mangga", "manggo") by hand before the reveal. Text rounds only; cam rounds keep an officer-picked poison. AI spelling grouping only later, if time allows.
+**[S06 crowd poison](sprints/S06.md) is built and live (Dec 4, about 8 PM)**; committee test run proposed for 9 PM. Merwin realized the app makes officers pick the poison, but the game he meant is: officers set only the category, the most common answer is the poison, officers take out trolls and merge spellings ("mango", "mangga", "manggo") by hand before the reveal. Text rounds only; cam rounds keep an officer-picked poison. AI spelling grouping only later, if time allows.
 
 Where things stand (Dec 4, about 5 PM):
 - Live: https://msc-poison-game.vercel.app (private repo `generosomm/msc-poison-game`, Vercel auto-deploys main). Supabase project `msc-poison-game`, migrations 001 to 009 applied, DB suite passes (`node scripts/test-db.mjs`).
@@ -32,7 +32,7 @@ Where things stand (Dec 4, about 5 PM):
 - No game is active. Test data to clear before the event with the cleanup SQL in [event-day](event-day.md): 100+ Stress Bot accounts, ended games ("Stress 100 (Claude)", "Count check (Claude)", Merwin's "MSC Poison Game" and older), the test officer `claude-test@msc-poison-game.test`.
 
 Still open:
-1. Build S06, then rerun the 100-bot test and update the run sheet and round list format (`text | category`).
+1. Committee test run (proposed 9 PM, Dec 4) with 3 to 5 real phones.
 2. GC answers: tie rule (default all tied out) and what happens when every answer is different (default: only non-answerers out).
 3. Merwin: change the "mscadmin" password that was posted in the GC; approve the round list (`private/rounds-draft.txt`, needs rewriting to categories only for text rounds).
 4. Real phone check (iPhone + PLDT, switching apps mid-round, A13) and host sound through Teams.

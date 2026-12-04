@@ -20,6 +20,9 @@ function useLiveQuery(
   filter: { table: string; filter?: string } | null,
   pollMs?: number,
   nudge?: string | null,
+  // officer and host screens (a handful): keep polling while hidden, e.g. a
+  // window covered by Teams. Phones (up to 100) only poll while visible.
+  pollWhenHidden = false,
 ) {
   const channelName = useId()
   const timer = useRef<number | undefined>(undefined)
@@ -51,7 +54,7 @@ function useLiveQuery(
     window.addEventListener('online', refetch)
     const poll = pollMs
       ? window.setInterval(() => {
-          if (document.visibilityState === 'visible') void load()
+          if (pollWhenHidden || document.visibilityState === 'visible') void load()
         }, pollMs)
       : undefined
     return () => {
@@ -61,7 +64,7 @@ function useLiveQuery(
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener('online', refetch)
     }
-  }, [key, load, filter?.table, filter?.filter, channelName, pollMs]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, load, filter?.table, filter?.filter, channelName, pollMs, pollWhenHidden]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /**
@@ -83,7 +86,7 @@ export function useLatestGame(pollMs = 8000) {
       .maybeSingle<Game>()
     setState((prev) => (error ? { ...prev, loading: false, failed: true } : { loading: false, game: data, failed: false }))
   }, [])
-  useLiveQuery('games', load, GAMES_FILTER, pollMs) // poll: safety net if realtime silently dropped
+  useLiveQuery('games', load, GAMES_FILTER, pollMs, null, pollMs < 8000) // poll: safety net if realtime silently dropped
   return { ...state, reload: load }
 }
 const GAMES_FILTER = { table: 'games' }
@@ -128,7 +131,7 @@ export function useRoster(gameId: string | null) {
     if (!error && data) setPlayers(data as Player[])
   }, [gameId])
   const filter = gameId ? { table: 'game_stats', filter: `game_id=eq.${gameId}` } : null
-  useLiveQuery(gameId, load, filter, 5000) // poll: a nudge dropped mid-burst cannot leave it stale
+  useLiveQuery(gameId, load, filter, 5000, null, true) // poll: a nudge dropped mid-burst cannot leave it stale
   return { players: gameId ? players : [], reload: load }
 }
 
@@ -216,7 +219,7 @@ export function useRounds(gameId: string | null, nudge: string | null) {
       )
     }
   }, [gameId])
-  useLiveQuery(gameId ? `rounds:${gameId}` : null, load, null, 5000, nudge)
+  useLiveQuery(gameId ? `rounds:${gameId}` : null, load, null, 5000, nudge, true)
   return { rounds: gameId ? rounds : [], reload: load }
 }
 
@@ -228,7 +231,7 @@ export function useAnswers(roundId: string | null, active: boolean) {
     const { data, error } = await supabase.from('answers').select('*').eq('round_id', roundId)
     if (!error && data) setState({ roundId, answers: data as Answer[] })
   }, [roundId])
-  useLiveQuery(roundId ? `answers:${roundId}:${active}` : null, load, null, active ? 2000 : undefined)
+  useLiveQuery(roundId ? `answers:${roundId}:${active}` : null, load, null, active ? 2000 : undefined, null, true)
   return { answers: roundId && state?.roundId === roundId ? state.answers : [], reload: load }
 }
 
@@ -242,6 +245,6 @@ export function useRoundResults(round: Round | null, nudge: string | null) {
     const { data, error } = await supabase.rpc('round_results', { p_round_id: roundId })
     if (!error && data) setState({ roundId, results: data as RoundResults })
   }, [roundId])
-  useLiveQuery(roundId ? `results:${roundId}:${active}` : null, load, null, active ? 2500 : undefined, nudge)
+  useLiveQuery(roundId ? `results:${roundId}:${active}` : null, load, null, active ? 2500 : undefined, nudge, true)
   return roundId && state?.roundId === roundId ? state.results : null
 }

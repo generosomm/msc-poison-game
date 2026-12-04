@@ -43,11 +43,11 @@ Remove one with `delete from public.admins where user_id = (select id from auth.
 
 ## Running the game (officer page `/admin`)
 
-1. **Host setup**: click **Open host screen (new window)** on the officer page; it opens `/host` in its own window (if the browser blocks popups it opens a tab: drag that tab out into its own window). Share **only that window** in Teams, never a window that also has the officer page in a tab, with **Include computer sound** on. Click **Sound off** in the taskbar once so it says **Sound on**.
+1. **Host setup**: click **Open host screen (new window)** on the officer page; it opens `/host` in its own window (if the browser blocks popups it opens a tab: drag that tab out into its own window). Share **only that window** in Teams, never a window that also has the officer page in a tab, with **Include computer sound** on. Click **Sound off** in the taskbar once so it says **Sound on**. Keep the host window **uncovered** (a second monitor is best): Windows treats a fully covered window as hidden and the browser then slows its timer. The officer page catches up the moment you look at it.
 2. **Number of winners** (optional): type it under the lobby controls and press **Set**. Phones and the host screen show "the last N win". The game never ends by itself: when the officer page says the target is reached, press **End game**. If a round drops below the target, either end with fewer winners or **Undo round** and play another.
 3. **Lobby**: pick a join time limit (10 min is plenty) and **Open lobby**. The host screen shows the QR code and names as people join. A rude or fake name: **Remove** in the player list.
-4. **Rounds**: paste the approved list into **Add rounds** (one line per round). The **Next round** box always shows the next one with its poison: pick the timer (text 20 s, cam 30 s) and **Start**. Starting the first round locks the lobby.
-5. **Text round**: watch **Answers** and do all troll / check eliminations **before** you reveal (after the reveal the host bars are already drawn). "Poison" groups go out on the reveal by themselves. "Check" = contains the poison word or a plural: click **Out: counts as poison** if it should count. Rude or joke answers: **Out: troll**. When the timer ends, the button turns into **Reveal the poison** (2 s after zero). The host then shows **every** answer (no names), so a rude answer left in before the reveal is on the Teams screen: clear trolls first. Undo round never brings back a troll ruling. **Every player's answer** (under the answers, and after the reveal) lists each name with their answer and status, for questions like "bakit ako out?".
+4. **Rounds**: paste the approved list into **Add rounds** (one line per round). The **Next round** box always shows the next one (text rounds say the poison is the most common answer; cam rounds show the poison item): pick the timer (text 20 s, cam 30 s) and **Start**. Starting the first round locks the lobby.
+5. **Text round (crowd poison)**: when the timer ends, in **Answers**: (1) **Out: troll** every rude, joke or off-category answer; (2) the most common answer already has **Poison** ticked (a tie ticks all of them): also tick its other spellings (mango + mangga + manggo) so they count as one, or untick to change the pick; (3) press **Reveal the poison** (2 s after zero). Nothing ticked = **Reveal (no poison this round)**: only players who did not answer go out. The host then shows **every** answer (no names), so a rude answer left in before the reveal is on the Teams screen: clear trolls first. Undo round never brings back a troll ruling. **Every player's answer** (under the answers, and after the reveal) lists each name with their answer and status, for questions like "bakit ako out?".
 6. **Cam round**: **Reveal** after the timer, then cam officers search each name showing the poison and click **Out**. Clicked the wrong person? **Revive** is in the same spot.
 7. **Mistakes and lag**: **Revive** one player, or **Undo round** to bring back everyone out in that round. If everyone is out, the page says so: Undo and play another round.
 8. **Player changed phones or browsers**: **Reset device**, then they enter the same name on the new device (works even with the lobby locked).
@@ -64,14 +64,15 @@ Remove one with `delete from public.admins where user_id = (select id from auth.
 
 ## Round content format
 
-Send to Merwin as a sheet, one row per round. Aliases are other spellings of the poison that should also eliminate.
+One line per round, pasted into **Add rounds**. Text rounds need only the category (the most common answer becomes the poison). Cam rounds need the poison item.
 
-| # | Mode | Category | Poison | Aliases |
-| --- | --- | --- | --- | --- |
-| 1 | text | NU-L Office | SDAO | student development and activities office; sdao office |
-| 2 | cam | Musical Instrument | Guitar | |
+```
+text | NU-L Office
+text | Fruit
+cam | Musical instrument | Guitar
+```
 
-Keep this sheet private: anyone who sees it knows every poison.
+About 15 rounds fit the one-hour game (2 to 3 minutes each with the reveal). Keep the cam poisons private: anyone who sees them knows the answer. (Optional: `text | category | poison | spellings` still works and pre-ticks that poison instead of the most common answer.)
 
 ## Live rules to announce
 
