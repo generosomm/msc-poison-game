@@ -1682,3 +1682,27 @@ textarea {
   font-weight: 700;
   color: #0a3fa8;
 }
+
+/* officer: pace of the game and "everyone answered" */
+.pace-note {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid #a5bfe6;
+  background: #eef4fc;
+}
+
+.everyone-in {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid #7fb069;
+  background: #eef8e9;
+  font-weight: 700;
+}
+
+.host-all-in {
+  color: #1f5f16;
+}
+
+.next-round .row + .round-title {
+  margin-top: 10px;
+}

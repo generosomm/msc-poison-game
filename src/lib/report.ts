@@ -77,7 +77,9 @@ export async function loadReport(gameId: string): Promise<RawReport> {
 }
 
 export function buildReport({ game, rounds, players }: RawReport): Report {
-  const sorted = [...rounds].sort((a, b) => a.number - b.number)
+  // in the order they were played (officers can pick any queued round next), not by number
+  const playedAt = (r: ReportRound) => (r.started_at ? Date.parse(r.started_at) : Number.MAX_SAFE_INTEGER)
+  const sorted = [...rounds].sort((a, b) => playedAt(a) - playedAt(b) || a.number - b.number)
   const roundNo = new Map(sorted.map((r) => [r.id, r.number]))
   const playedIndex = new Map(sorted.map((r, i) => [r.id, i]))
   const out = players.filter((p) => p.status === 'eliminated')

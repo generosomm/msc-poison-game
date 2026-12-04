@@ -6,7 +6,8 @@ import { parseRounds } from '../lib/rounds'
 import type { Answer, Game, Player, Round, RoundWithSecret } from '../lib/types'
 import { useAction } from '../lib/useAction'
 
-const SECONDS = [10, 15, 20, 30, 45, 60, 90, 120]
+const SECONDS = [10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 300, 600]
+const MAX_SECONDS = 600 // the server accepts 5 to 600 seconds
 const GRACE_MS = 2000 // same grace the server gives late answers
 
 /** Officer round controls: run the current round, start the next one, load more. */
@@ -23,7 +24,13 @@ export function RoundsPanel({
 }) {
   const current = rounds.find((r) => r.id === game.current_round_id) ?? null
   const running = current && (current.status === 'open' || current.status === 'closed') ? current : null
-  const nextDraft = rounds.find((r) => r.status === 'draft') ?? null
+  const drafts = rounds.filter((r) => r.status === 'draft')
+  // pace: how the last revealed round went (players still in now + those it took out)
+  const lastRevealed =
+    rounds
+      .filter((r) => r.status === 'revealed')
+      .sort((a, b) => Date.parse(b.started_at ?? '') - Date.parse(a.started_at ?? '') || b.number - a.number)[0] ?? null
+  const lastOut = lastRevealed ? players.filter((p) => p.eliminated_round_id === lastRevealed.id).length : 0
 
   const alive = players.filter((p) => p.status === 'alive').length
   const target = game.target_winners
@@ -41,7 +48,14 @@ export function RoundsPanel({
       ) : (
         <>
           {current?.status === 'revealed' && <RevealedRound round={current} players={players} onChange={reload} />}
-          <NextRound round={nextDraft} hasRounds={rounds.length > 0} onChange={reload} />
+          <NextRound
+            drafts={drafts}
+            hasRounds={rounds.length > 0}
+            onChange={reload}
+            pace={lastRevealed ? { number: lastRevealed.number, out: lastOut, before: alive + lastOut } : null}
+            alive={alive}
+            target={target}
+          />
         </>
       )}
       <RoundList rounds={rounds} currentId={game.current_round_id} onChange={reload} />
@@ -57,16 +71,28 @@ function poisonLabel(r: RoundWithSecret) {
 }
 
 function NextRound({
-  round,
+  drafts,
   hasRounds,
   onChange,
+  pace,
+  alive,
+  target,
 }: {
-  round: RoundWithSecret | null
+  drafts: RoundWithSecret[]
   hasRounds: boolean
   onChange: () => void
+  pace: { number: number; out: number; before: number } | null
+  alive: number
+  target: number | null
 }) {
   const { busy, error, run } = useAction()
-  const [seconds, setSeconds] = useState(20)
+  const [seconds, setSeconds] = useState(120)
+  const [custom, setCustom] = useState<string | null>(null) // typed seconds when "Custom" is picked
+  const timer = custom === null ? seconds : Number(custom)
+  const timerOk = Number.isInteger(timer) && timer >= 5 && timer <= MAX_SECONDS
+  // any queued round can go next; the first one in the list until an officer picks another
+  const [pickedId, setPickedId] = useState<string | null>(null)
+  const round = drafts.find((r) => r.id === pickedId) ?? drafts[0] ?? null
   if (!round) {
     return (
       <fieldset className="group">
@@ -78,11 +104,24 @@ function NextRound({
     )
   }
   async function start() {
-    if (await run('start_round', { p_round_id: round!.id, p_seconds: seconds })) onChange()
+    if (timerOk && (await run('start_round', { p_round_id: round!.id, p_seconds: timer }))) onChange()
   }
   return (
     <fieldset className="group next-round">
       <legend>Next round</legend>
+      {pace && <PaceNote pace={pace} alive={alive} target={target} />}
+      {drafts.length > 1 && (
+        <div className="row">
+          <label htmlFor="next-pick">Play next</label>
+          <select id="next-pick" value={round.id} onChange={(e) => setPickedId(e.target.value)}>
+            {drafts.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.number}. {d.mode === 'cam' ? 'Cam' : 'Text'}: {d.category}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <p className="round-title">
         Round {round.number} · <span className={`mode mode-${round.mode}`}>{round.mode === 'cam' ? 'Cam' : 'Text'}</span>{' '}
         · <strong>{round.category}</strong>
@@ -92,24 +131,89 @@ function NextRound({
       </p>
       <div className="row">
         <label htmlFor="round-seconds">Timer</label>
-        <select id="round-seconds" value={seconds} onChange={(e) => setSeconds(Number(e.target.value))}>
+        <select
+          id="round-seconds"
+          value={custom === null ? seconds : 'custom'}
+          onChange={(e) => {
+            if (e.target.value === 'custom') return setCustom(String(seconds))
+            setCustom(null)
+            setSeconds(Number(e.target.value))
+          }}
+        >
           {SECONDS.map((s) => (
             <option key={s} value={s}>
-              {s} seconds
+              {s < 60 ? `${s} seconds` : s % 60 === 0 ? `${s / 60} minute${s === 60 ? '' : 's'}` : `${Math.floor(s / 60)} min ${s % 60} s`}
             </option>
           ))}
+          <option value="custom">Custom…</option>
         </select>
-        <button type="button" className="primary" disabled={busy} onClick={start}>
+        {custom !== null && (
+          <>
+            <label htmlFor="round-seconds-custom" className="visually-hidden">
+              Timer in seconds
+            </label>
+            <input
+              id="round-seconds-custom"
+              className="narrow"
+              type="number"
+              inputMode="numeric"
+              min={5}
+              max={MAX_SECONDS}
+              value={custom}
+              onChange={(e) => setCustom(e.target.value)}
+            />
+            <span className="hint">seconds (5 to {MAX_SECONDS})</span>
+          </>
+        )}
+        <button type="button" className="primary" disabled={busy || !timerOk} onClick={start}>
           {busy ? 'Starting…' : `Start round ${round.number}`}
         </button>
       </div>
-      <p className="hint">Starting locks the lobby. Players see the category and the timer right away.</p>
+      <p className="hint">
+        Starting locks the lobby. Players see the category and the timer right away.
+        {drafts.length > 1 && ' Pick any queued round above: a broad category if too many are going out, a narrow one if nobody is.'}
+      </p>
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
     </fieldset>
+  )
+}
+
+/** How the last round went and how far the game is from its winner target. */
+function PaceNote({
+  pace,
+  alive,
+  target,
+}: {
+  pace: { number: number; out: number; before: number }
+  alive: number
+  target: number | null
+}) {
+  const share = pace.before > 0 ? pace.out / pace.before : 0
+  const toGo = target ? alive - target : null
+  const advice =
+    toGo !== null && toGo <= 0
+      ? null
+      : share < 0.1
+        ? 'Few went out: try a narrower category (only a few likely answers, like a number from 1 to 10).'
+        : share > 0.5
+          ? 'Many went out: try a broader category so the game lasts.'
+          : null
+  return (
+    <p className="pace-note" role="status">
+      Round {pace.number}: <strong className="tabular">{pace.out}</strong> of{' '}
+      <span className="tabular">{pace.before}</span> went out. <span className="tabular">{alive}</span> still in
+      {toGo !== null && toGo > 0 && (
+        <>
+          ; <strong className="tabular">{toGo}</strong> more to go out to reach {target}{' '}
+          {target === 1 ? 'winner' : 'winners'}
+        </>
+      )}
+      .{advice && <> {advice}</>}
+    </p>
   )
 }
 
@@ -137,6 +241,9 @@ function RunningRound({
   const secret = round.round_secrets
   const groups = useMemo(() => groupAnswers(answers, secret?.poison_keys ?? []), [answers, secret])
   const outIds = useMemo(() => new Set(players.filter((p) => p.status === 'eliminated').map((p) => p.id)), [players])
+  // answers from players still in (a troll taken out mid-round no longer counts)
+  const aliveAnswered = answers.filter((a) => !outIds.has(a.player_id)).length
+  const everyoneIn = round.mode === 'text' && !timerDone && alive > 0 && aliveAnswered >= alive
   const liveGroups = useMemo(
     () => groups.filter((g) => !answers.filter((a) => a.normalized === g.normalized).every((a) => outIds.has(a.player_id))),
     [groups, answers, outIds],
@@ -191,11 +298,16 @@ function RunningRound({
           <div>
             <dt>Answered</dt>
             <dd className="tabular">
-              {answers.length} / {alive}
+              {aliveAnswered} / {alive}
             </dd>
           </div>
         )}
       </dl>
+      {everyoneIn && (
+        <p className="everyone-in" role="status">
+          Everyone still in has answered. Close answers now to reveal without waiting for the timer.
+        </p>
+      )}
       {round.mode === 'cam' && (
         <p className="hint">
           Players show their answer on camera. Reveal when the timer ends, then mark everyone showing the poison as
@@ -204,8 +316,8 @@ function RunningRound({
       )}
       <div className="row">
         {!timerDone && (
-          <button type="button" disabled={busy} onClick={closeEarly}>
-            Close answers early
+          <button type="button" className={everyoneIn ? 'primary' : undefined} disabled={busy} onClick={closeEarly}>
+            {everyoneIn ? 'Close answers now' : 'Close answers early'}
           </button>
         )}
         <button type="button" className="primary" disabled={busy || !canReveal} onClick={reveal}>

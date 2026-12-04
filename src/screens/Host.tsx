@@ -174,6 +174,9 @@ function HostRound({ game, round, players }: { game: Game; round: Round; players
   const now = useServerNow(250)
   const results = useRoundResults(round, game.updated_at)
   const alive = players.filter((p) => p.status === 'alive').length
+  // answers from players taken out this round (Out: troll) still count in results.answered;
+  // subtracting everyone out this round never overstates how many players still in have answered
+  const outThisRound = players.filter((p) => p.eliminated_round_id === round.id).length
   const endsAt = round.ends_at ? Date.parse(round.ends_at) : now
   const remaining = endsAt - now
   const timeUp = round.status !== 'open' || remaining <= 0
@@ -249,10 +252,14 @@ function HostRound({ game, round, players }: { game: Game; round: Round; players
             </p>
             <p className="host-count">
               {round.mode === 'text' && results ? (
-                <>
-                  <span className="tabular">{results.answered}</span> of <span className="tabular">{alive}</span>{' '}
-                  answered
-                </>
+                !timeUp && alive > 0 && results.answered - outThisRound >= alive ? (
+                  <strong className="host-all-in">Everyone answered!</strong>
+                ) : (
+                  <>
+                    <span className="tabular">{results.answered}</span> of <span className="tabular">{alive}</span>{' '}
+                    answered
+                  </>
+                )
               ) : (
                 <>
                   <span className="tabular">{alive}</span> {alive === 1 ? 'player' : 'players'} still alive

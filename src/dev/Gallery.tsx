@@ -6,6 +6,9 @@ import { TitleBarControls } from '../components/titleBar'
 import { buildReport, type RawReport, type ReportRound } from '../lib/report'
 import type { Answer, Game, Player, Round } from '../lib/types'
 import { ReportView } from '../screens/AdminHistory'
+import { RoundsPanel } from '../screens/AdminRounds'
+import { XpWindow } from '../components/XpWindow'
+import type { RoundWithSecret } from '../lib/types'
 import { Eliminated, GameOver, Joined, JoinForm, RoundScreen } from '../screens/Player'
 
 const FAKE = '00000000-0000-4000-8000-000000000000'
@@ -87,6 +90,26 @@ export function Gallery() {
   const q = new URLSearchParams(window.location.search)
   const s = q.get('s') ?? 'join'
   const long = q.get('long') === '1'
+  if (s === 'next') {
+    // officer Next round panel mid-game: round 2 revealed (3 of 60 out), four rounds queued
+    const ps: Player[] = Array.from({ length: 60 }, (_, i) => ({
+      id: `p${i}`, game_id: 'g', auth_uid: null, rejoin_allowed: false, full_name: `Player ${i + 1}`,
+      status: i < 3 ? 'eliminated' : 'alive', eliminated_reason: i < 3 ? 'poison' : null,
+      eliminated_round_id: i < 3 ? 'r2' : null, eliminated_at: null, joined_at: new Date(NOW).toISOString(),
+    }))
+    const mk = (n: number, status: Round['status'], category: string, mode: Round['mode'] = 'text'): RoundWithSecret => ({
+      id: `r${n}`, game_id: 'g', number: n, mode, category, status, started_at: null, ends_at: null,
+      revealed_answer: status === 'revealed' ? 'mango' : null, round_secrets: mode === 'cam' ? { poison: 'Guitar', poison_keys: ['guitar'] } : null,
+    })
+    const rs = [mk(1, 'revealed', 'A Netflix series'), mk(2, 'revealed', 'A fruit'), mk(3, 'draft', 'An NU Laguna office you have been to'),
+      mk(4, 'draft', 'A number from 1 to 10'), mk(5, 'draft', 'Musical instrument', 'cam'), mk(6, 'draft', 'A color in the Microsoft logo')]
+    const g: Game = { id: 'g', title: 'MSC Poison Game', phase: 'playing', lobby_open: false, join_deadline: null, current_round_id: 'r2', target_winners: 5, created_at: new Date(NOW).toISOString(), updated_at: new Date(NOW).toISOString() }
+    return (
+      <XpWindow title="Officer Control Panel" wide>
+        <RoundsPanel game={g} players={ps} rounds={rs} reload={() => {}} />
+      </XpWindow>
+    )
+  }
   if (s === 'report') return <ReportView report={fakeReport(long)} onBack={() => {}} liveGame={false} />
   const now = NOW
   const iso = (ms: number) => new Date(now + ms).toISOString()

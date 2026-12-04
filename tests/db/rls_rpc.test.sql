@@ -220,6 +220,17 @@ reset role;
 
 -- Start round 1: lobby locks
 select pg_temp.as_user(pg_temp.id('a1'));
+-- timer: 5 to 600 seconds
+do $$ begin
+  perform pg_temp.expect_error(format('select public.start_round(%L, 4)', pg_temp.id('r1')), 'invalid_duration');
+  perform pg_temp.expect_error(format('select public.start_round(%L, 601)', pg_temp.id('r1')), 'invalid_duration');
+  begin -- 600 is accepted (rolled back so round 1 stays a draft)
+    perform public.start_round(pg_temp.id('r1'), 600);
+    raise exception 'timer_600_ok';
+  exception when others then
+    if sqlerrm <> 'timer_600_ok' then raise; end if;
+  end;
+end $$;
 insert into tc values ('before_start', pg_temp.games_writes());
 select public.start_round(pg_temp.id('r1'), 30);
 do $$ begin
