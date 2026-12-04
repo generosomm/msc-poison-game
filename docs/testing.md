@@ -1,0 +1,22 @@
+# Testing
+
+Commands are pending until the app is scaffolded; record real ones here once they run.
+
+| Layer | Tool | What it proves |
+| --- | --- | --- |
+| Unit | Vitest | answer normalizer, countdown math with server clock offset |
+| Database rules | Node script using the public anon key, run as anonymous player / non-admin / admin | RLS and RPC refusals (A2, A4, A5), reveal counts (A6), concurrent eliminate (A7), revive/undo (A8) |
+| Load | `scripts/stress-test`: 80 simulated players join, subscribe, submit, receive reveal | A9: no errors, every client sees its result, timing noted |
+| Real devices | manual | iPhone Safari, Android Chrome, one phone on PLDT mobile/fiber (A10) |
+| Rehearsal | committee test run in a Teams call | full flow with real people, host screen readable in screen share |
+
+## Environments
+
+- **Dev**: the Supabase project used while building. Tests and stress runs reset its data freely.
+- **Event**: same project is acceptable for a one-day event, but the stress-test players are deleted and the game row reset before the lobby opens. Never run destructive scripts during the event.
+
+## Rules
+
+- A rendered button or success toast is not proof; check the database state or the other client's screen.
+- Viewport emulation is labelled as emulation, not device testing.
+- Stress test needs the Supabase anonymous sign-in rate limit raised first, or it fails at the limit and proves nothing.

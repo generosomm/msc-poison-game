@@ -1,0 +1,71 @@
+# Project: stack, architecture, data contract
+
+## Stack (chosen for a one-day solo build)
+
+| Part | Choice | Why |
+| --- | --- | --- |
+| Frontend | Vite + React + TypeScript, static SPA | fast to build, deploys as plain files, no server to babysit |
+| Hosting | Vercel (Hobby) on `*.vercel.app` | free, HTTPS by default; custom domain via Cloudflare only if PLDT testing shows a problem |
+| Data + realtime | Supabase (Free): Postgres, Realtime, Auth | one service for storage, live updates and login |
+| Player identity | Supabase **anonymous sign-in** | gives each device a session id without accounts, so the database can enforce "one device per player" |
+| Admin identity | Supabase email + password, accounts created by Merwin | only listed officers get admin powers |
+| Routing | `/` player, `/admin` control panel, `/host` big screen for screen share | |
+
+No Vercel serverless functions. Every rule (timer, secrecy, elimination) lives in Postgres: Row Level Security plus `security definer` functions (RPCs). The browser only calls those RPCs and listens for changes.
+
+**To verify before building** (do not assume): Supabase Free realtime connection and message limits, the anonymous sign-in rate limit (default is low per IP and must be raised for the 80-player stress test), and that a Free project pauses after inactivity (keep it active before the event).
+
+## Data model (Postgres, `public` schema)
+
+| Table | Key columns | Who can read |
+| --- | --- | --- |
+| `games` | id, phase (`lobby`/`playing`/`ended`), lobby_open, join_deadline, current_round_id, alive_count | everyone |
+| `rounds` | id, game_id, number, mode (`text`/`cam`), category, status (`draft`/`open`/`closed`/`revealed`), ends_at, revealed_answer | players: non-draft only; admins: all |
+| `round_secrets` | round_id, poison, aliases[] | admins only |
+| `players` | id (own uuid), auth_uid (unique, nullable), rejoin_allowed, game_id, full_name, name_key (unique per game), status (`alive`/`eliminated`), eliminated_round_id, eliminated_reason, consent_at | own row (`auth_uid = auth.uid()`); admins all |
+| `answers` | round_id, player_id, raw, normalized, submitted_at; unique (round_id, player_id) | own rows; admins all |
+| `admins` | user_id | admins |
+
+Direct inserts/updates are denied to players. Everything goes through RPCs.
+
+The player id is separate from the device session on purpose: if a phone dies or the player switches from the Teams in-app browser to Safari after the lobby locks, an admin runs `reset_player_device`, which clears `auth_uid` and sets `rejoin_allowed`. `join_game` with the same name then rebinds the new device to the existing row, keeping status and answers.
+
+## Security rules (hard)
+
+- **Anonymous players get Supabase's `authenticated` role too.** So no policy or RPC may treat "authenticated" as "officer". Every admin-only policy and RPC checks `is_admin()` (lookup in `admins`).
+- Admin RPCs: `revoke execute ... from anon, public`; grant only to `authenticated`, then check `is_admin()` inside.
+- Public email sign-ups disabled in Supabase Auth settings; officer accounts are created by hand.
+- `/host` is screen-shared, and the host is an admin, so the database would let it read secrets. `/host` code reads only `rounds.revealed_answer` and never queries `round_secrets`. This is a UI guard, not a database rule, so it is checked in review. On event day share the `/host` window, never the whole screen.
+
+## RPCs
+
+Player: `server_now()`, `join_game(full_name, consent)` (also rebinds a reset player), `submit_answer(round_id, text)`.
+Admin (each checks `is_admin()`): `set_lobby(open, deadline)`, `create_round(mode, category, poison, aliases)`, `start_round(round_id, seconds)`, `close_round`, `eliminate_answer_group(round_id, normalized)`, `reveal_round` (poison matches + non-submitters, one transaction), `eliminate_player`, `revive_player`, `undo_round`, `reset_player_device`, `end_game`.
+
+Rules inside the RPCs:
+- Timer is the server's `ends_at`; `submit_answer` refuses after `ends_at` + 2 s grace. Clients show a countdown corrected by `server_now()`.
+- Answer normalization: lowercase, trim, strip accents and punctuation, collapse spaces, max 40 characters. Same function in SQL and TS (unit tested).
+- Eliminations are idempotent (`where status = 'alive'`), so two admins clicking the same player is safe. `alive_count` is recomputed in the same transaction.
+
+## Realtime
+
+`games`, `rounds`, `players` and `answers` are added to the `supabase_realtime` publication in migration 001.
+
+Players subscribe to `games` (one row) and their own `players` row. Admin/host subscribe to `players`, `answers` for the current round, and `games`. Stress test confirms delivery at 80 players (A9).
+
+**Reconnect = refetch.** Phones drop the websocket when the browser goes to the background (very likely here, since players switch between the Teams app and the browser), and missed changes are not replayed. On every reconnect and every `visibilitychange` back to visible, the client re-reads the game row, the current round and its own player row. The player screen shows the category and countdown itself, so nobody depends on seeing the screen share.
+
+In the admin review, answer groups that contain the poison or an alias as a word (e.g. "the sdao") are flagged, because alias matching is exact only.
+
+## Folders (after scaffolding)
+
+```
+src/            React app (player, admin, host routes)
+supabase/       migrations/ (schema, RLS, RPCs), seed.sql
+scripts/        stress-test (80 simulated players)
+docs/           plan, sprints, testing, event day
+```
+
+## Environment
+
+`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (public by design; safe only because of RLS). The service-role key never goes in the frontend, Git or Vercel env for the app. `.env.local` stays gitignored.

@@ -1,0 +1,48 @@
+:root {
+  --title-bar: linear-gradient(180deg, #0a5fd8 0%, #0a246a 100%);
+  --window-body: #ece9d8;
+  --text: #000;
+  font-family: Tahoma, Verdana, 'Segoe UI', sans-serif;
+  font-size: 16px;
+  color: var(--text);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.desktop {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: linear-gradient(180deg, #5a9cf0 0%, #a7cdf5 60%, #4f9a3a 60%, #3c7d2b 100%);
+}
+
+.window {
+  width: min(420px, 100%);
+  border: 3px solid #0a246a;
+  border-radius: 8px 8px 0 0;
+  background: var(--window-body);
+  box-shadow: 4px 4px 0 rgb(0 0 0 / 0.25);
+}
+
+.title-bar {
+  background: var(--title-bar);
+  padding: 6px 10px;
+  border-radius: 4px 4px 0 0;
+}
+
+.title-bar h1 {
+  margin: 0;
+  color: #fff;
+  font-size: 1rem;
+}
+
+.window-body {
+  padding: 16px;
+}

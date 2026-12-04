@@ -1,0 +1,28 @@
+# Sprint plan (single status ledger)
+
+Deadline: event on **Dec 5, 2026**. Order = build order. Each slice ends with something that works end to end. If time runs out, S05 polish shrinks first; S01 to S04 do not.
+
+| ID | Outcome | Acceptance | Depends | Status | Record |
+| --- | --- | --- | --- | --- | --- |
+| S01 | Foundation: app scaffold, Supabase schema + RLS + RPCs, admin login, base XP styles, first Vercel deploy | A5 (secrecy denied paths) | accounts ready | Planned | [S01](sprints/S01.md) |
+| S02 | Lobby: join + privacy consent, lock/deadline, QR on host, roster + CSV export, device reset + rejoin | A1, A2, A3, A11, A12 | S01 | Planned | create on start |
+| S03 | Text round end to end: start, timer, submit, review groups (poison-word flag), reveal, auto-eliminate, live player result, reconnect refetch, host screen | A4, A6, A7, A13 | S02 | Planned | create on start |
+| S04 | Cam round + safety tools: cam mode, name search eliminate, revive, undo round, end game + winners | A7, A8 | S03 | Planned | create on start |
+| S05 | Event readiness: XP polish, 80-player stress test, real iPhone + PLDT check, committee test run | A9, A10 | S04 | Planned | create on start |
+
+## Cut list if we fall behind (cut in this order)
+
+1. CSV export (cross-check from the roster screen instead)
+2. QR code (paste the link in Teams chat)
+3. XP polish beyond the basic window chrome
+4. Undo round (revive players one by one)
+
+Never cut: join + lock, grouped review, reveal, revive, reconnect refetch, secrecy rules.
+
+## Current handoff
+
+Planning docs written (Dec 4). Workflow: Universal Web Dev for the whole project in this conversation. Event time: **pending**, it sets the latest time for the committee test run. Next: Merwin creates the Supabase project and Vercel access (no keys pasted in chat), sends the event time and round content, then start S01.
+
+## Pending decisions (do not block S01)
+
+Round content, admin emails, privacy contact + retention, MSC logo, winner count. Tracked in [PRODUCT.md](../PRODUCT.md#inputs-still-needed-from-the-committee).

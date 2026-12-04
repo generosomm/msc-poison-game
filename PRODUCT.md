@@ -1,0 +1,69 @@
+# Product: MSC Poison Answer Game
+
+Status: plan, not built. Event: **Dec 5, 2026**, online over MS Teams, ~80 players.
+Client: Microsoft Student Community (MSC) NU Laguna, Gaming Committee. Builder: Merwin (solo, with Claude).
+
+## The game in one paragraph
+
+The host shows a category (e.g. "NU-L Office"). The system hides one **poison answer** for it (e.g. "SDAO"). Every alive player secretly submits an answer before the timer ends. On reveal, everyone who picked the poison is eliminated. Rounds repeat until a few winners are left. A second mode, the **cam round**, works the same way except players hold up a real item on their Teams camera and officers eliminate whoever shows the poison item.
+
+This is not "rarest answer" (where matching other players eliminates you). Only the hidden poison eliminates. See [decisions](docs/decisions.md).
+
+## Users and roles
+
+| Role | Device | Can do |
+| --- | --- | --- |
+| Player | own phone or laptop browser | join with full name + privacy consent, submit answers, see own status and remaining count |
+| Admin (officer) | laptop, signed in | everything below; several admins can work at the same time |
+| Host | admin on the shared screen | runs rounds, shows category / timer / reveal on the Teams screen share |
+
+Players never see the poison before reveal, never see other players' answers, and cannot change anyone's status. All of that is enforced in the database, not by hiding buttons.
+
+## Critical flow
+
+1. **Lobby**: host opens the lobby and shows the link + QR on screen share. Players enter their full name, tick the privacy notice, and wait. The lobby closes at a set join deadline or when the host clicks Lock. No joins after that.
+2. **Text round**: host starts a round (category + timer). Alive players type one answer. Timer ends, answers lock on the server.
+3. **Review**: admins see answers grouped by spelling with counts, and eliminate troll or invalid groups in one click.
+4. **Reveal**: host reveals the poison. Players whose answer matches the poison (or one of its listed aliases) are eliminated, and so is everyone who did not submit. Players see their result live.
+5. **Cam round**: host shows the category, players hold up an item on cam, host reveals the poison item, admins search names and eliminate matching players.
+6. **End**: host ends the game; survivors are shown as winners.
+
+## MVP (must work on Dec 5)
+
+- Join + privacy consent, one player per name, one device per player, lobby lock and join deadline
+- Roster with CSV export to cross-check against the Teams attendance list
+- Text round with server-side timer, grouped answer review, reveal and auto-elimination
+- Cam round with name search and one-click eliminate
+- Revive a player and undo a whole round (for lag, mistakes, or everyone dying)
+- Host screen for screen share; player screen that works on iOS Safari and Android Chrome
+- Windows XP-inspired look ([DESIGN.md](DESIGN.md)), kept light if time runs short
+
+## Not in MVP
+
+Team mode, open mic / speech-to-text, AI camera detection, Chrome extension, sound effects, scoring/leaderboards, accounts for players. Revisit after the event.
+
+## Acceptance (observable)
+
+| ID | Result |
+| --- | --- |
+| A1 | A player joins with a name + consent and appears in the admin roster within 2 s |
+| A2 | A second join with the same name, or after lock/deadline, is refused with a clear message |
+| A3 | Refreshing the page keeps the player in the game (same device) |
+| A4 | A player can submit once per round; submitting after the timer is refused by the server |
+| A5 | A player's browser cannot read the poison, other players' answers, or change any status (tested with direct API calls) |
+| A6 | Reveal eliminates exactly the poison matches + non-submitters + admin-flagged groups; counts match on host and admin screens |
+| A7 | Two admins eliminating at the same moment never double-count or conflict |
+| A8 | Revive player / undo round restores status and remaining count |
+| A9 | 80 simulated players join and submit in one round without errors or missed updates |
+| A10 | Player screen tested on a real iPhone (Safari) and a phone on PLDT |
+| A11 | Privacy notice shown and consent required before joining |
+| A12 | After an admin resets a player's device, that player rejoins on a new device after lock with the same status |
+| A13 | A player who backgrounds the browser mid-round and returns sees the correct round, countdown and own status without reloading |
+
+## Inputs still needed from the committee
+
+- Round content: categories, poison answers, aliases (format in [event-day](docs/event-day.md))
+- Officer emails that get admin access
+- Privacy contact person and how long data is kept ([draft](docs/privacy-notice-draft.md))
+- MSC logo file if we show branding
+- How many winners end the game (proposed: host decides live, usually 1 to 5)
