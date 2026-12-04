@@ -141,7 +141,7 @@ export function useRoster(gameId: string | null) {
  * round close/reveal, revive, lobby changes) and every 10 s, which is how a cam
  * elimination reaches the phone.
  */
-export function useOwnPlayer(gameId: string | null, uid: string | null, nudge: string | null) {
+export function useOwnPlayer(gameId: string | null, uid: string | null, nudge: string | null, pollMs = 10000) {
   const [player, setPlayer] = useState<Player | null>(null)
   const [loaded, setLoaded] = useState<string | null>(null)
   const key = gameId && uid ? `${gameId}:${uid}` : null
@@ -158,7 +158,8 @@ export function useOwnPlayer(gameId: string | null, uid: string | null, nudge: s
       setLoaded(`${gameId}:${uid}`)
     }
   }, [gameId, uid])
-  useLiveQuery(key, load, null, 10000, nudge)
+  // Officer eliminations (cam rounds) do not touch games, so the poll is how a phone learns it is out.
+  useLiveQuery(key, load, null, pollMs, nudge)
   return {
     player: key && loaded === key ? player : null,
     loading: key !== null && loaded !== key,

@@ -14,7 +14,14 @@ export function Player() {
   const { game, loading: gameLoading, failed } = useLatestGame()
   const uid = session?.user.is_anonymous ? session.user.id : null
   // The latest game even once ended, so winners still see their result.
-  const { player, loading: playerLoading, setPlayer } = useOwnPlayer(game?.id ?? null, uid, game?.updated_at ?? null)
+  // While officers check cameras after a cam reveal, look for "you're out" every 3 s instead of 10 s.
+  const [camCheck, setCamCheck] = useState(false)
+  const { player, loading: playerLoading, setPlayer } = useOwnPlayer(
+    game?.id ?? null,
+    uid,
+    game?.updated_at ?? null,
+    camCheck ? 3000 : 10000,
+  )
   // Signing in mid-join changes the session; keep the form up instead of a loading flash.
   const [joining, setJoining] = useState(false)
 
@@ -68,7 +75,7 @@ export function Player() {
   }
 
   if (!player) return <JoinForm game={game} onJoined={setPlayer} onBusy={setJoining} />
-  return <Joined game={game} player={player} />
+  return <Joined game={game} player={player} onCamCheck={setCamCheck} />
 }
 
 // A bubbling flask for the waiting screens.
@@ -185,10 +192,23 @@ function JoinForm({
   )
 }
 
-function Joined({ game, player }: { game: Game; player: PlayerRow }) {
+function Joined({
+  game,
+  player,
+  onCamCheck,
+}: {
+  game: Game
+  player: PlayerRow
+  onCamCheck: (checking: boolean) => void
+}) {
   const { remainingMs } = useLobbyState(game)
   const stats = useGameStats(game.id, false, game.updated_at)
   const round = useCurrentRound(game.phase === 'playing' ? game : null)
+  const camCheck = player.status === 'alive' && round?.mode === 'cam' && round.status === 'revealed'
+  useEffect(() => {
+    onCamCheck(camCheck)
+    return () => onCamCheck(false)
+  }, [camCheck, onCamCheck])
 
   if (player.status === 'eliminated') return <Eliminated player={player} round={round} />
 
@@ -312,13 +332,41 @@ function RoundScreen({
   const timeUp = round.status !== 'open' || remaining <= 0
   const title = `Round ${round.number}: ${round.category}`
   const revealed = round.status === 'revealed'
+  const survived = revealed && round.mode === 'text' // cam rounds: officers are still checking cameras
   useEffect(() => {
-    if (!revealed) return
+    if (!survived) return
     // One short happy buzz on Android. Delayed: the round can arrive before this
     // phone learns it was eliminated, and the switch to the out screen cancels it.
     const timer = setTimeout(() => navigator.vibrate?.(60), 700)
     return () => clearTimeout(timer)
-  }, [revealed])
+  }, [survived])
+
+  if (revealed && round.mode === 'cam') {
+    return (
+      <XpWindow title={`Round ${round.number}: checking cameras`}>
+        <div className="result-safe result-check">
+          <span className="check-icon" aria-hidden="true">
+            👁
+          </span>
+          <div>
+            <p className="big-line">Keep it on camera</p>
+            <p>
+              The poison was <strong>{round.revealed_answer}</strong>. Officers are checking the cameras now. If you
+              showed it, this screen changes in a few seconds.
+            </p>
+          </div>
+        </div>
+        <p className="hint">
+          {alive !== null && (
+            <>
+              <span className="tabular">{alive}</span> {alive === 1 ? 'player is' : 'players are'} still in.{' '}
+            </>
+          )}
+          Still here when the next round starts? You survived.
+        </p>
+      </XpWindow>
+    )
+  }
 
   if (revealed) {
     return (
