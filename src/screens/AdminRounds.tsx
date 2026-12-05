@@ -1048,7 +1048,17 @@ function ReadyMade({
     onChange()
   }
 
-  const byLevel = LEVELS.map((l) => ({ ...l, items: unused.filter((p) => p.level === l.key) }))
+  const byMode = (['text', 'cam'] as const)
+    .map((m) => {
+      const items = unused.filter((p) => p.mode === m)
+      return {
+        mode: m,
+        label: m === 'cam' ? 'Camera' : 'Text',
+        items,
+        levels: LEVELS.map((l) => ({ ...l, items: items.filter((p) => p.level === l.key) })),
+      }
+    })
+    .filter((g) => g.items.length > 0)
   return (
     <div className="ready-made">
       <div className="ready-made-head">
@@ -1069,27 +1079,37 @@ function ReadyMade({
       ) : unused.length === 0 ? (
         <p className="hint">All ready-made rounds are already in this game.</p>
       ) : (
-        <div className="row">
-          {byLevel.map(
-            (l) =>
-              l.items.length > 0 && (
-                <ConfirmButton
-                  key={l.key}
-                  disabled={busy}
-                  confirmLabel={`Add ${l.items.length} ${l.label.toLowerCase()}?`}
-                  onConfirm={() => add(l.items)}
-                >
-                  {l.label} ({l.items.length})
-                </ConfirmButton>
-              ),
-          )}
-          <ConfirmButton disabled={busy} confirmLabel={`Add all ${unused.length}?`} onConfirm={() => add(unused)}>
-            All ({unused.length})
-          </ConfirmButton>
-          {progress && <span role="status">{progress}</span>}
-        </div>
+        byMode.map((g) => (
+          <div key={g.mode} className="row ready-made-row">
+            <span className={`mode mode-${g.mode}`}>{g.label}</span>
+            {g.levels.map(
+              (l) =>
+                l.items.length > 0 && (
+                  <ConfirmButton
+                    key={l.key}
+                    disabled={busy}
+                    confirmLabel={`Add ${l.items.length} ${g.label.toLowerCase()} ${l.label.toLowerCase()}?`}
+                    onConfirm={() => add(l.items)}
+                  >
+                    {l.label} ({l.items.length})
+                  </ConfirmButton>
+                ),
+            )}
+            <ConfirmButton
+              disabled={busy}
+              confirmLabel={`Add all ${g.items.length} ${g.label.toLowerCase()}?`}
+              onConfirm={() => add(g.items)}
+            >
+              All {g.label.toLowerCase()} ({g.items.length})
+            </ConfirmButton>
+          </div>
+        ))
       )}
-      <p className="hint">Adds them as queued rounds with their level. Delete or change any of them below.</p>
+      {progress && <p role="status">{progress}</p>}
+      <p className="hint">
+        Adds them as queued rounds with their level. Text rounds are for the text game, camera rounds for the camera
+        game. Delete or change any of them below.
+      </p>
       {error && (
         <p className="error" role="alert">
           {error}
@@ -1100,53 +1120,179 @@ function ReadyMade({
 }
 
 /**
- * Edit the ready-made list (officers only, saved in the database for every game):
- * rename a category, move it to another level, delete it, or add one per level.
- * Rounds already added to a game are copies and do not change.
+ * Edit the ready-made list (officers only, saved in the database for every game).
+ * Text and camera presets are edited apart (two separate games). Per row: rename, change level,
+ * delete; cam rows also have the poison item. Tick rows or Select all, then Delete selected.
+ * Add one at a time, or Add many (paste one per line). Rounds already added to a game do not change.
  */
+type PresetInput = { id: string | null; mode: Mode; level: Level; category: string; poison: string | null }
+type Mode = 'text' | 'cam'
+
 function PresetEditor({ presets, onEdited }: { presets: Preset[]; onEdited: () => Promise<void> }) {
   const { busy, error, setError, run } = useAction()
-  // which row or Add box the last error belongs to, so it shows right where the officer typed
+  const [mode, setMode] = useState<Mode>('text')
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  // which row or box the last error belongs to, so it shows right where the officer typed
   const [errorAt, setErrorAt] = useState<string | null>(null)
   const errorFor = (key: string) => (errorAt === key ? error : null)
-  async function save(preset: Preset | null, level: Level, category: string) {
+  const clearError = () => setError(null)
+  const shown = presets.filter((p) => p.mode === mode)
+  const picked = shown.filter((p) => selected.has(p.id))
+  const allPicked = shown.length > 0 && picked.length === shown.length
+  const camLabel = mode === 'cam' ? 'camera' : 'text'
+
+  function pickMode(next: Mode) {
+    setMode(next)
+    setSelected(new Set())
     setError(null)
-    setErrorAt(preset?.id ?? `new-${level}`)
+  }
+  function tick(ids: string[], on: boolean) {
+    setSelected((old) => {
+      const next = new Set(old)
+      for (const id of ids) {
+        if (on) next.add(id)
+        else next.delete(id)
+      }
+      return next
+    })
+  }
+
+  async function save(input: PresetInput) {
+    setError(null)
+    setErrorAt(input.id ?? `new-${input.level}`)
     const saved = await run<Preset>('save_round_preset', {
-      p_id: preset?.id ?? null,
-      p_level: level,
-      p_category: category,
-      p_mode: preset?.mode ?? 'text',
-      p_poison: preset?.poison ?? null,
+      p_id: input.id,
+      p_level: input.level,
+      p_category: input.category,
+      p_mode: input.mode,
+      p_poison: input.poison,
     })
     await onEdited()
     return saved ?? null
   }
-  const clearError = () => setError(null)
   async function remove(id: string) {
     setError(null)
     setErrorAt(id)
     await run('delete_round_preset', { p_id: id })
     await onEdited()
   }
+  async function removeSelected() {
+    setError(null)
+    setErrorAt('bulk')
+    const n = await run<number>('delete_round_presets', { p_ids: picked.map((p) => p.id) })
+    if (n !== undefined) setSelected(new Set())
+    await onEdited()
+  }
+  /** Adds pasted lines one by one; skips ones already in this level (any case). Stops at the first error. */
+  async function addMany(level: Level, lines: { category: string; poison: string | null }[]) {
+    setError(null)
+    setErrorAt(`many-${level}`)
+    const have = new Set(presets.filter((p) => p.level === level).map((p) => p.category.toLowerCase()))
+    let added = 0
+    let skipped = 0
+    for (const line of lines) {
+      const key = line.category.replace(/\s+/g, ' ').trim().toLowerCase()
+      if (have.has(key)) {
+        skipped++
+        continue
+      }
+      const ok = await run('save_round_preset', {
+        p_id: null,
+        p_level: level,
+        p_category: line.category,
+        p_mode: mode,
+        p_poison: line.poison,
+      })
+      if (ok === undefined) break
+      have.add(key)
+      added++
+    }
+    await onEdited()
+    return { added, skipped }
+  }
+
   return (
     <div id="preset-editor" className="preset-editor">
+      <div className="mode-switch" role="group" aria-label="Which ready-made rounds to edit">
+        <button type="button" aria-pressed={mode === 'text'} onClick={() => pickMode('text')}>
+          Text rounds (<span className="tabular">{presets.filter((p) => p.mode === 'text').length}</span>)
+        </button>
+        <button type="button" aria-pressed={mode === 'cam'} onClick={() => pickMode('cam')}>
+          Camera rounds (<span className="tabular">{presets.filter((p) => p.mode === 'cam').length}</span>)
+        </button>
+      </div>
       <p className="hint">
-        Changes are saved for every game right away. Rounds already added to this game do not change; delete or fix
-        those in All rounds.
+        {mode === 'cam'
+          ? 'Camera rounds need the category and the poison item (secret: only officers see it). '
+          : ''}
+        Changes are saved for every game right away. Rounds already added to a game do not change; delete or fix those
+        in All rounds.
       </p>
-      {error && errorAt && !presets.some((p) => p.id === errorAt) && !errorAt.startsWith('new-') && (
+      <div className="preset-tools">
+        <label className="preset-check">
+          <input
+            type="checkbox"
+            checked={allPicked}
+            disabled={shown.length === 0 || busy}
+            onChange={(e) =>
+              tick(
+                shown.map((p) => p.id),
+                e.target.checked,
+              )
+            }
+          />
+          <span>
+            Select all {camLabel} (<span className="tabular">{shown.length}</span>)
+          </span>
+        </label>
+        <ConfirmButton
+          className="small"
+          disabled={busy || picked.length === 0}
+          confirmLabel={`Delete ${picked.length}? (can't undo)`}
+          onConfirm={removeSelected}
+        >
+          Delete selected (<span className="tabular">{picked.length}</span>)
+        </ConfirmButton>
+        {picked.length > 0 && (
+          <button type="button" className="small" onClick={() => setSelected(new Set())}>
+            Clear selection
+          </button>
+        )}
+      </div>
+      {error && errorAt && !presets.some((p) => p.id === errorAt) && !/^(new|many)-/.test(errorAt) && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
+      {mode === 'cam' && shown.length === 0 && (
+        <p className="hint">No ready-made camera rounds yet. Add them below: the category and the poison item.</p>
+      )}
       {LEVELS.map((l) => {
-        const items = presets.filter((p) => p.level === l.key)
+        const items = shown.filter((p) => p.level === l.key)
+        const levelPicked = items.length > 0 && items.every((p) => selected.has(p.id))
         return (
           <section key={l.key} className="preset-level" aria-labelledby={`preset-head-${l.key}`}>
-            <h3 id={`preset-head-${l.key}`} className={`level level-${l.key}`}>
-              {l.label} (<span className="tabular">{items.length}</span>)
-            </h3>
+            <div className="preset-level-head">
+              <h3 id={`preset-head-${l.key}`} className={`level level-${l.key}`}>
+                {l.label} (<span className="tabular">{items.length}</span>)
+              </h3>
+              {items.length > 0 && (
+                <label className="preset-check">
+                  <input
+                    type="checkbox"
+                    checked={levelPicked}
+                    disabled={busy}
+                    onChange={(e) =>
+                      tick(
+                        items.map((p) => p.id),
+                        e.target.checked,
+                      )
+                    }
+                  />
+                  Select all {l.label.toLowerCase()}
+                </label>
+              )}
+            </div>
             <ul className="preset-list">
               {items.map((p) => (
                 <PresetRow
@@ -1154,6 +1300,8 @@ function PresetEditor({ presets, onEdited }: { presets: Preset[]; onEdited: () =
                   preset={p}
                   busy={busy}
                   error={errorFor(p.id)}
+                  checked={selected.has(p.id)}
+                  onCheck={(on) => tick([p.id], on)}
                   onSave={save}
                   onDelete={remove}
                   onTyping={clearError}
@@ -1161,12 +1309,23 @@ function PresetEditor({ presets, onEdited }: { presets: Preset[]; onEdited: () =
               ))}
             </ul>
             <NewPreset
+              key={`${mode}-${l.key}`}
+              mode={mode}
               level={l.key}
               label={l.label}
               busy={busy}
               error={errorFor(`new-${l.key}`)}
               onSave={save}
               onTyping={clearError}
+            />
+            <AddMany
+              key={`many-${mode}-${l.key}`}
+              mode={mode}
+              level={l.key}
+              label={l.label}
+              busy={busy}
+              error={errorFor(`many-${l.key}`)}
+              onAdd={addMany}
             />
           </section>
         )
@@ -1179,6 +1338,8 @@ function PresetRow({
   preset,
   busy,
   error,
+  checked,
+  onCheck,
   onSave,
   onDelete,
   onTyping,
@@ -1186,38 +1347,70 @@ function PresetRow({
   preset: Preset
   busy: boolean
   error: string | null
-  onSave: (preset: Preset | null, level: Level, category: string) => Promise<Preset | null>
+  checked: boolean
+  onCheck: (on: boolean) => void
+  onSave: (input: PresetInput) => Promise<Preset | null>
   onDelete: (id: string) => Promise<void>
   onTyping: () => void
 }) {
+  const cam = preset.mode === 'cam'
   const [category, setCategory] = useState(preset.category)
+  const [poison, setPoison] = useState(preset.poison ?? '')
   const [level, setLevel] = useState<Level>(preset.level)
-  const changed = category.trim() !== preset.category || level !== preset.level
+  const changed =
+    category.trim() !== preset.category || level !== preset.level || (cam && poison.trim() !== (preset.poison ?? ''))
+  const ready = category.trim() !== '' && (!cam || poison.trim() !== '')
+  function typed() {
+    if (error) onTyping()
+  }
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (!changed) return
-    const saved = await onSave(preset, level, category)
+    if (!changed || !ready) return
+    const saved = await onSave({ id: preset.id, mode: preset.mode, level, category, poison: cam ? poison : null })
     // show the text as the server saved it (spaces collapsed), so Save/Cancel go away
-    if (saved) setCategory(saved.category)
+    if (saved) {
+      setCategory(saved.category)
+      setPoison(saved.poison ?? '')
+    }
   }
   return (
     <li>
-      <form className="preset-row" onSubmit={submit}>
+      <form className={`preset-row${cam ? ' preset-cam' : ''}`} onSubmit={submit}>
+        <input
+          type="checkbox"
+          className="preset-pick"
+          aria-label={`Select ${preset.category}`}
+          checked={checked}
+          onChange={(e) => onCheck(e.target.checked)}
+        />
         <input
           aria-label={`Category: ${preset.category}`}
           value={category}
           maxLength={80}
           onChange={(e) => {
             setCategory(e.target.value)
-            if (error) onTyping()
+            typed()
           }}
         />
+        {cam && (
+          <input
+            className="preset-poison"
+            aria-label={`Poison item of ${preset.category}`}
+            placeholder="Poison item"
+            value={poison}
+            maxLength={80}
+            onChange={(e) => {
+              setPoison(e.target.value)
+              typed()
+            }}
+          />
+        )}
         <select
           aria-label={`Level of ${preset.category}`}
           value={level}
           onChange={(e) => {
             setLevel(e.target.value as Level)
-            if (error) onTyping()
+            typed()
           }}
         >
           {LEVELS.map((l) => (
@@ -1228,7 +1421,7 @@ function PresetRow({
         </select>
         {changed ? (
           <>
-            <button type="submit" className="small primary" disabled={busy || !category.trim()}>
+            <button type="submit" className="small primary" disabled={busy || !ready}>
               Save
             </button>
             <button
@@ -1236,8 +1429,9 @@ function PresetRow({
               className="small"
               onClick={() => {
                 setCategory(preset.category)
+                setPoison(preset.poison ?? '')
                 setLevel(preset.level)
-                if (error) onTyping()
+                typed()
               }}
             >
               Cancel
@@ -1259,6 +1453,7 @@ function PresetRow({
 }
 
 function NewPreset({
+  mode,
   level,
   label,
   busy,
@@ -1266,23 +1461,31 @@ function NewPreset({
   onSave,
   onTyping,
 }: {
+  mode: Mode
   level: Level
   label: string
   busy: boolean
   error: string | null
-  onSave: (preset: Preset | null, level: Level, category: string) => Promise<Preset | null>
+  onSave: (input: PresetInput) => Promise<Preset | null>
   onTyping: () => void
 }) {
+  const cam = mode === 'cam'
   const [category, setCategory] = useState('')
+  const [poison, setPoison] = useState('')
+  const ready = category.trim() !== '' && (!cam || poison.trim() !== '')
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (category.trim() && (await onSave(null, level, category))) setCategory('')
+    if (!ready) return
+    if (await onSave({ id: null, mode, level, category, poison: cam ? poison : null })) {
+      setCategory('')
+      setPoison('')
+    }
   }
   return (
     <>
-      <form className="preset-row preset-new" onSubmit={submit}>
+      <form className={`preset-row preset-new${cam ? ' preset-cam' : ''}`} onSubmit={submit}>
         <input
-          aria-label={`New ${label.toLowerCase()} category`}
+          aria-label={`New ${label.toLowerCase()} ${cam ? 'camera ' : ''}category`}
           placeholder={`Add a ${label.toLowerCase()} category`}
           value={category}
           maxLength={80}
@@ -1291,7 +1494,20 @@ function NewPreset({
             if (error) onTyping()
           }}
         />
-        <button type="submit" className="small" disabled={busy || !category.trim()}>
+        {cam && (
+          <input
+            className="preset-poison"
+            aria-label={`Poison item of the new ${label.toLowerCase()} category`}
+            placeholder="Poison item"
+            value={poison}
+            maxLength={80}
+            onChange={(e) => {
+              setPoison(e.target.value)
+              if (error) onTyping()
+            }}
+          />
+        )}
+        <button type="submit" className="small" disabled={busy || !ready}>
           Add
         </button>
       </form>
@@ -1301,6 +1517,114 @@ function NewPreset({
         </p>
       )}
     </>
+  )
+}
+
+/** Paste many categories into one level, one per line (camera: "category | poison item"). */
+function AddMany({
+  mode,
+  level,
+  label,
+  busy,
+  error,
+  onAdd,
+}: {
+  mode: Mode
+  level: Level
+  label: string
+  busy: boolean
+  error: string | null
+  onAdd: (level: Level, lines: { category: string; poison: string | null }[]) => Promise<{ added: number; skipped: number }>
+}) {
+  const cam = mode === 'cam'
+  const [open, setOpen] = useState(false)
+  const [text, setText] = useState('')
+  const [note, setNote] = useState<string | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+  const id = `add-many-${mode}-${level}`
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setNote(null)
+    setProblem(null)
+    const lines: { category: string; poison: string | null }[] = []
+    const rows = text.split('\n')
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i].trim()
+      if (!row) continue
+      if (cam) {
+        const bar = row.indexOf('|')
+        const category = bar < 0 ? row : row.slice(0, bar).trim()
+        const poison = bar < 0 ? '' : row.slice(bar + 1).trim()
+        if (!category || !poison) {
+          setProblem(`Line ${i + 1} needs the poison item after a |, like: Something you can wear | Hat`)
+          return
+        }
+        lines.push({ category, poison })
+      } else {
+        lines.push({ category: row, poison: null })
+      }
+    }
+    if (lines.length === 0) return
+    const tooLong = lines.find((l) => l.category.length > 80 || (l.poison ?? '').length > 80)
+    if (tooLong) {
+      setProblem(`Too long (80 characters at most): ${tooLong.category.slice(0, 40)}…`)
+      return
+    }
+    const { added, skipped } = await onAdd(level, lines)
+    setNote(
+      `Added ${added}.` + (skipped ? ` Skipped ${skipped} already in ${label.toLowerCase()}.` : '') +
+        (added + skipped < lines.length ? ' Stopped at an error, see below.' : ''),
+    )
+    if (added + skipped === lines.length) setText('')
+  }
+
+  if (!open) {
+    return (
+      <button type="button" className="small preset-many-toggle" aria-expanded={false} onClick={() => setOpen(true)}>
+        Add many {label.toLowerCase()}…
+      </button>
+    )
+  }
+  return (
+    <form id={id} className="preset-many" onSubmit={submit}>
+      <label htmlFor={`${id}-text`}>
+        Add many {label.toLowerCase()} {cam ? 'camera ' : ''}categories, one per line
+        {cam ? ' (category | poison item)' : ''}
+      </label>
+      <textarea
+        id={`${id}-text`}
+        rows={5}
+        value={text}
+        placeholder={cam ? 'Something you can wear | Hat\nSomething for rainy days | Umbrella' : 'One category per line'}
+        onChange={(e) => {
+          setText(e.target.value)
+          setProblem(null)
+        }}
+      />
+      <div className="row">
+        <button type="submit" className="small primary" disabled={busy || !text.trim()}>
+          Add all
+        </button>
+        <button
+          type="button"
+          className="small"
+          onClick={() => {
+            setOpen(false)
+            setNote(null)
+            setProblem(null)
+          }}
+        >
+          Close
+        </button>
+        {note && <span role="status">{note}</span>}
+      </div>
+      {(problem || error) && (
+        <p className="error" role="alert">
+          {problem ?? error}
+        </p>
+      )}
+    </form>
   )
 }
 
@@ -1377,6 +1701,9 @@ function QuickRound({ gameId, unused, onChange }: { gameId: string; unused: Pres
         onChange={(e) => {
           setCategory(e.target.value)
           setAdded(null)
+          // a ready-made camera category brings its poison item along
+          const hit = mode === 'cam' ? suggestions.find((p) => p.category === e.target.value) : undefined
+          if (hit?.poison) setPoison(hit.poison)
         }}
       />
       {suggestions.length > 0 && (

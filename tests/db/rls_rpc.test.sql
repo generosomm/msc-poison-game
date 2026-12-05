@@ -257,6 +257,16 @@ begin
   assert public.delete_round_preset(v.id), 'delete';
   perform pg_temp.expect_error(format('select public.delete_round_preset(%L)', v.id), 'preset_not_found');
   perform pg_temp.expect_error(format('select public.save_round_preset(%L, ''narrow'', ''Gone'')', v.id), 'preset_not_found');
+  -- delete many at once: counts only rows that existed; empty list is a no-op
+  assert public.delete_round_presets(array[
+    (public.save_round_preset(null, 'broad', 'Bulk one')).id,
+    (public.save_round_preset(null, 'broad', 'Bulk two')).id,
+    v.id]) = 2, 'delete many counts deleted rows';
+  assert (select count(*) from public.round_presets where category like 'Bulk %') = 0, 'delete many removed them';
+  assert public.delete_round_presets(array[]::uuid[]) = 0, 'delete many: empty list';
+  assert public.delete_round_presets(null) = 0, 'delete many: null';
+  -- a cam preset keeps its poison item
+  assert (public.save_round_preset(null, 'medium', 'Cam test', 'cam', ' Hat ')).poison = 'Hat', 'cam preset poison trimmed';
 end $$;
 reset role;
 select pg_temp.as_user(pg_temp.id('b1'));
@@ -265,6 +275,7 @@ do $$ begin
   perform pg_temp.expect_error(format('select public.set_round_level(%L, ''narrow'')', pg_temp.id('r1')), 'forbidden');
   perform pg_temp.expect_error('select public.save_round_preset(null, ''narrow'', ''Sneaky'')', 'forbidden');
   perform pg_temp.expect_error(format('select public.delete_round_preset(%L)', (select id from public.round_presets limit 1)), 'forbidden');
+  perform pg_temp.expect_error('select public.delete_round_presets(array[gen_random_uuid()])', 'forbidden');
 end $$;
 reset role;
 

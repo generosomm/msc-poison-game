@@ -105,15 +105,19 @@ Never share the officer page: it shows the poison.
 
 ### Ready-made rounds and editing the list
 
-On the officer page, **Add rounds > Ready-made rounds** adds the committee's text-round categories (for Game 1) in one go: **Narrow**, **Medium**, **Broad** or **All**.
+On the officer page, **Add rounds > Ready-made rounds** adds the committee's list in one go. There is one row per round type, since the two games are separate:
+- **Text**: Narrow, Medium, Broad or All text, for Game 1.
+- **Camera**: Narrow, Medium, Broad or All camera, for Game 2. Each ready-made camera round already has its poison item.
 
-To change the list, press **Edit list** beside "Ready-made rounds":
-- **Rename** a category: change the text, then **Save** (or **Cancel**).
+To change the list, press **Edit list** beside "Ready-made rounds", then pick **Text rounds** or **Camera rounds** at the top:
+- **Rename** a category (or change a camera round's poison item): change the text, then **Save** (or **Cancel**).
 - **Move** it to another level: pick the level, then **Save**.
-- **Delete** it: **Delete**, then **Delete?** to confirm.
-- **Add** one: type it in the "Add a … category" box at the end of a level and press **Add**.
+- **Delete** one: **Delete**, then **Delete?** to confirm.
+- **Delete many**: tick the boxes beside the categories, or tick **Select all** (the whole list) or **Select all narrow / medium / broad** (one level), then press **Delete selected** and **Delete N?** to confirm. It cannot be undone.
+- **Add** one: type it in the "Add a … category" box at the end of a level (camera: also the **Poison item**) and press **Add**.
+- **Add many**: press **Add many …** under a level, paste one category per line, and press **Add all**. For camera rounds write each line as `category | poison item`, for example `Something you can wear | Hat`. Lines already in that level are skipped.
 
-Changes are saved for every game right away. Rounds already added to a game do not change: fix or delete those in **All rounds**. The same category cannot be in one level twice. Press **Done editing** to close the editor.
+Changes are saved for every game right away. Rounds already added to a game do not change: fix or delete those in **All rounds**. The same category cannot be in one level twice. Press **Done editing** to close the editor. The camera poison items are secret: never share the officer page.
 
 ## Common questions
 

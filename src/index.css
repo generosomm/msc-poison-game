@@ -2052,3 +2052,80 @@ textarea {
 .preset-new {
   margin-top: 6px;
 }
+
+.preset-editor .mode-switch {
+  margin: 0 0 8px;
+}
+
+.preset-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 10px;
+  padding: 6px 8px;
+  background: #fff;
+  border: 1px solid #c9d6ea;
+}
+
+.preset-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.preset-check input,
+.preset-row .preset-pick {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex: none;
+  cursor: pointer;
+}
+
+.preset-level-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 0 0 6px;
+}
+
+.preset-level-head h3 {
+  margin: 0;
+}
+
+.preset-row .preset-poison {
+  flex: 0 1 160px;
+}
+
+.preset-many-toggle {
+  margin-top: 6px;
+}
+
+.preset-many {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px;
+  background: #fff;
+  border: 1px dashed #a5bfe6;
+}
+
+.preset-many label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.preset-many textarea {
+  width: 100%;
+  font: inherit;
+}
+
+.ready-made-row {
+  align-items: center;
+  margin-bottom: 6px;
+}
