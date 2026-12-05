@@ -54,8 +54,26 @@ body {
   }
 }
 
-.window {
+.window-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   width: min(440px, 100%);
+}
+
+.window-stack-wide {
+  width: min(1040px, 100%);
+}
+
+.window-logo {
+  display: block;
+  width: 30%;
+  height: auto;
+  margin-bottom: 8px;
+}
+
+.window {
+  width: 100%;
   border: 3px solid var(--frame);
   border-top: 0;
   border-radius: 8px 8px 0 0;
@@ -208,10 +226,6 @@ button:disabled {
   padding: 8px 10px;
   border: 1px solid #c9a227;
   background: #fff8d6;
-}
-
-.window-wide {
-  width: min(1040px, 100%);
 }
 
 .window-error {
@@ -431,7 +445,7 @@ button.small {
 
 /* ---------- host screen (screen-shared in Teams) ---------- */
 
-.desktop-host .window-wide {
+.desktop-host .window-stack-wide {
   width: min(1280px, 100%);
 }
 
@@ -1345,8 +1359,10 @@ button.with-icon {
 
 /* tablets and up (iPad portrait 768px+): a roomier window and larger type, same layout */
 @media (min-width: 700px) {
-  .desktop:not(.desktop-host) .window:not(.window-wide) {
+  .desktop:not(.desktop-host) .window-stack:not(.window-stack-wide) {
     width: min(600px, 100%);
+  }
+  .desktop:not(.desktop-host) .window:not(.window-wide) {
     font-size: 1.125rem;
   }
   .desktop:not(.desktop-host) .window:not(.window-wide) .title-bar h1 {
