@@ -565,6 +565,56 @@ do $$ begin
 end $$;
 reset role;
 
+-- Cam photos: Juan (p1 via b1) and Maria (p2 via b5) are in.
+select pg_temp.as_user(pg_temp.id('a1'));
+select public.start_round(pg_temp.id('r9'), 10);
+reset role;
+create temp table tp (k text primary key, cnt bigint);
+grant all on tp to authenticated;
+insert into tp values ('before_photo', pg_temp.games_writes());
+select pg_temp.as_user(pg_temp.id('b1'));
+do $$ begin
+  assert public.submit_cam_photo(pg_temp.id('r9'), 'data:image/jpeg;base64,AAAA'), 'photo sent';
+  assert pg_temp.games_writes() = (select cnt from tp where k = 'before_photo'), 'sending a photo never writes games';
+  perform pg_temp.expect_error(format('select public.submit_cam_photo(%L, ''data:image/jpeg;base64,BBBB'')', pg_temp.id('r9')), 'already_submitted');
+  assert (select count(*) from public.cam_photos) = 1, 'a player sees only their own photo';
+  perform pg_temp.expect_error(format('select public.submit_cam_photo(%L, ''data:image/jpeg;base64,AAAA'')', pg_temp.id('r8')), 'round_not_open');
+  perform pg_temp.expect_error(format('insert into public.cam_photos (round_id, player_id, photo) values (%L, %L, ''data:image/jpeg;base64,A'')',
+    pg_temp.id('r9'), pg_temp.id('p1')), 'permission denied');
+end $$;
+reset role;
+select pg_temp.as_user(pg_temp.id('b5'));
+do $$ begin
+  assert (select count(*) from public.cam_photos) = 0, 'Maria cannot see Juan''s photo';
+  perform pg_temp.expect_error(format('select public.submit_cam_photo(%L, ''data:image/png;base64,AAAA'')', pg_temp.id('r9')), 'invalid_photo');
+  perform pg_temp.expect_error(format('select public.submit_cam_photo(%L, %L)', pg_temp.id('r9'),
+    'data:image/jpeg;base64,' || repeat('A', 400000)), 'invalid_photo');
+end $$;
+reset role;
+select pg_temp.as_user(pg_temp.id('a1'));
+select public.eliminate_player(pg_temp.id('p2'), 'cam');
+reset role;
+select pg_temp.as_user(pg_temp.id('b5'));
+do $$ begin
+  perform pg_temp.expect_error(format('select public.submit_cam_photo(%L, ''data:image/jpeg;base64,AAAA'')', pg_temp.id('r9')), 'eliminated');
+end $$;
+reset role;
+select pg_temp.as_user(pg_temp.id('a1'));
+select public.revive_player(pg_temp.id('p2'));
+reset role;
+update public.rounds set ends_at = now() - interval '10 seconds' where id = pg_temp.id('r9');
+select pg_temp.as_user(pg_temp.id('b5'));
+do $$ begin
+  perform pg_temp.expect_error(format('select public.submit_cam_photo(%L, ''data:image/jpeg;base64,AAAA'')', pg_temp.id('r9')), 'time_up');
+end $$;
+reset role;
+select pg_temp.as_user(pg_temp.id('a1'));
+do $$ begin
+  assert (select count(*) from public.cam_photos where round_id = pg_temp.id('r9')) = 1, 'officers see every photo';
+end $$;
+select public.reveal_round(pg_temp.id('r9'));
+reset role;
+
 -- Ending the game
 select pg_temp.as_user(pg_temp.id('a1'));
 insert into tc values ('before_end', pg_temp.games_writes());

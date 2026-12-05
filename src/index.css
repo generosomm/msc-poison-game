@@ -1986,3 +1986,137 @@ textarea {
     }
   }
 }
+
+/* ---------- cam photos (Dec 5): capture on the phone, check on the officer page ---------- */
+.cam-capture {
+  display: grid;
+  gap: 8px;
+}
+
+.cam-frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  max-height: 48vh;
+  background: #1a1a1a;
+  border: 2px solid var(--frame);
+  overflow: hidden;
+}
+
+.cam-frame video,
+.cam-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.cam-frame video.mirrored {
+  transform: scaleX(-1);
+}
+
+.cam-wait {
+  position: absolute;
+  margin: 0;
+  color: #fff;
+}
+
+.cam-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.cam-actions button {
+  min-height: 44px;
+}
+
+.cam-sent {
+  display: grid;
+  gap: 8px;
+}
+
+.cam-sent img {
+  width: min(160px, 50%);
+  border: 2px solid var(--start-green);
+}
+
+.cam-photos {
+  margin: 10px 0;
+}
+
+.cam-photos summary {
+  font-weight: 700;
+  cursor: pointer;
+  min-height: 32px;
+}
+
+.cam-grid {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.cam-card {
+  display: grid;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #b9b49a;
+  background: #fff;
+}
+
+.cam-card.big {
+  grid-column: 1 / -1;
+}
+
+.cam-card.out {
+  border-color: #e0a39d;
+  background: #fdf0ee;
+}
+
+.cam-card.out img {
+  opacity: 0.55;
+}
+
+.cam-thumb {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: #1a1a1a;
+  aspect-ratio: 3 / 4;
+  width: 100%;
+  cursor: zoom-in;
+}
+
+.cam-card.big .cam-thumb {
+  aspect-ratio: auto;
+  max-height: 70vh;
+  cursor: zoom-out;
+}
+
+.cam-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.cam-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.cam-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+
+.cam-card-foot button {
+  flex: none;
+  white-space: nowrap;
+}

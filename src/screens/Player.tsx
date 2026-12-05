@@ -7,7 +7,8 @@ import { XpWindow } from '../components/XpWindow'
 import { PrivacyNotice } from '../content/PrivacyNotice'
 import { formatCountdown, serverNow, useServerNow } from '../lib/clock'
 import { friendlyError } from '../lib/errors'
-import { useCurrentRound, useGameStats, useLatestGame, useOwnAnswer, useOwnPlayer } from '../lib/live'
+import { useCurrentRound, useGameStats, useLatestGame, useOwnAnswer, useOwnCamPhoto, useOwnPlayer } from '../lib/live'
+import { CamCapture } from '../components/CamCapture'
 import { useSession } from '../lib/session'
 import { setSoundEffects, sfx, useLobbyMusic } from '../lib/sound'
 import { supabase } from '../lib/supabase'
@@ -438,8 +439,8 @@ export function RoundScreen({
           <div>
             <p className="big-line">Keep it on camera</p>
             <p>
-              The poison was <strong>{round.revealed_answer}</strong>. Officers are checking the cameras now. If you
-              showed it, this screen changes in a few seconds.
+              The poison was <strong>{round.revealed_answer}</strong>. Officers are checking the photos and cameras
+              now. If you showed it, this screen changes in a few seconds.
             </p>
           </div>
         </div>
@@ -538,11 +539,7 @@ export function RoundScreen({
         {timeUp ? "Time's up!" : formatCountdown(remaining)}
       </p>
       {round.mode === 'cam' ? (
-        <p>
-          {timeUp
-            ? 'Keep your answer on camera. The host reveals the poison next.'
-            : 'Hold your answer up to your camera now. Officers are watching the call.'}
-        </p>
+        <CamRound roundId={round.id} playerId={player.id} timeUp={timeUp} />
       ) : answer ? (
         <p className="locked-in">
           <span className="lock-check" aria-hidden="true">
@@ -559,6 +556,40 @@ export function RoundScreen({
         <p role="status">Checking your answer…</p>
       )}
     </XpWindow>
+  )
+}
+
+/** Cam round: one photo taken in the page, plus the item on the Teams camera as before. */
+function CamRound({ roundId, playerId, timeUp }: { roundId: string; playerId: string; timeUp: boolean }) {
+  const { sent, loaded, reload } = useOwnCamPhoto(roundId, playerId)
+  const [sentPhoto, setSentPhoto] = useState<{ roundId: string; photo: string } | null>(null)
+  const mine = sentPhoto?.roundId === roundId ? sentPhoto.photo : null
+  if (sent || mine) {
+    return (
+      <div className="cam-sent">
+        {mine && <img src={mine} alt="The photo you sent" />}
+        <p className="locked-in">
+          <span className="lock-check" aria-hidden="true">
+            <Icon name="check" size={14} stroke={3.4} />
+          </span>{' '}
+          Photo sent. Keep your answer on camera too. {timeUp ? 'The host reveals the poison next.' : 'Wait for the timer.'}
+        </p>
+      </div>
+    )
+  }
+  if (timeUp) return <p className="error">No photo was sent this round. Keep your answer on camera; the host reveals the poison next.</p>
+  if (!loaded) return <p role="status">Checking your photo…</p>
+  return (
+    <>
+      <p>Take a photo of your answer and send it before the timer ends. Show it on your Teams camera too.</p>
+      <CamCapture
+        roundId={roundId}
+        onSent={(photo) => {
+          setSentPhoto({ roundId, photo })
+          void reload()
+        }}
+      />
+    </>
   )
 }
 

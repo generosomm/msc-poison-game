@@ -197,7 +197,7 @@ function HostRound({ game, round, players }: { game: Game; round: Round; players
     <XpWindow title={`${game.title}: Round ${round.number}`} wide>
       <div className={`host-round${revealed && groups.length > COMPACT_AFTER ? ' compact' : ''}`}>
         <p className="host-label">
-          Round {round.number} · {round.mode === 'cam' ? 'Show it on camera' : 'Type your answer on your phone'}
+          Round {round.number} · {round.mode === 'cam' ? 'Take a photo on your phone and show it on camera' : 'Type your answer on your phone'}
         </p>
         <p className="host-category">{round.category}</p>
         {revealed ? (

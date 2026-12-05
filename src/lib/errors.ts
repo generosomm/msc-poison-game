@@ -26,6 +26,7 @@ const MESSAGES: Record<string, string> = {
   other_round_running: 'Another round is still running. Reveal it first.',
   invalid_duration: 'Pick a timer between 5 seconds and 10 minutes.',
   invalid_level: 'Pick Narrow, Medium or Broad.',
+  invalid_photo: 'That photo could not be sent. Retake it and try again.',
   sudden_death_text_only: 'Sudden death needs a text round. Pick or add a text round.',
   sudden_death_needs_two: 'Sudden death needs at least 2 players still in.',
   not_started: 'Wait for the countdown to finish, then send your answer.',

@@ -2,6 +2,8 @@
 
 **The text players actually see is `src/content/PrivacyNotice.tsx`; review that file, not the draft below.** Live since S02. Retention changed Dec 4 (Merwin): **winners' names and each game's final results are kept as a record of MSC events; all other game data is deleted within 30 days** (was: all data within 30 days). Tell SDAO about this change in the review and contact **MSC Gaming Committee officers via the event Teams chat** (Merwin, Dec 4). Deletion steps: `docs/event-day.md` > After the event.
 
+**Changed Dec 5 (cam photos):** camera rounds now collect one photo per player per round, taken in the game page (capture only, no gallery upload), seen only by officers and deleted with the other game data within 30 days. The live notice says so. Tell SDAO about this change too.
+
 For SDAO: Supabase Auth also logs IP addresses and request metadata for sign-ins (including anonymous ones). The live notice does not mention this yet; decide whether it should.
 
 Draft only. Not legal advice and not a compliance claim. Fill the bracketed items, then have SDAO / the NU data privacy office check it against the Data Privacy Act of 2012 (RA 10173) and NU's own policy before the event.

@@ -1,6 +1,9 @@
 // 80-player stress test: bots that behave like the real player page.
 //
-//   node --env-file=.env.local scripts/stress.mjs [--bots 80] [--no-answer 0.05] [--poison 0.1] [--poison-word mango]
+//   node --env-file=.env.local scripts/stress.mjs [--bots 80] [--no-answer 0.05] [--poison 0.1] [--poison-word mango] [--photo-kb 100]
+//
+// Cam rounds: each bot sends one photo (a tiny red JPEG padded to --photo-kb, like a real
+// phone photo's size), with the same --no-answer share sending none.
 //
 // Before running: an officer creates a game and opens its lobby in /admin.
 // Then the officer starts rounds, reveals and ends the game from /admin as
@@ -24,6 +27,11 @@ const NO_ANSWER = arg('no-answer', 0.05)
 const POISON = arg('poison', 0.1)
 const pw = process.argv.indexOf('--poison-word')
 const POISON_WORD = pw > 0 ? process.argv[pw + 1] : 'mango'
+const PHOTO_KB = arg('photo-kb', 100)
+// 60x80 red "BOT" JPEG; zero bytes after its end marker are ignored by image viewers,
+// so padding gives it a real phone photo's size and it still shows
+const TINY_JPEG = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2P/2wBDARESEhgVGC8aGi9jQjhCY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2P/wAARCABQADwDASIAAhEBAxEB/8QAGAABAQEBAQAAAAAAAAAAAAAAAAUEAgb/xAAoEAABBAICAQMDBQAAAAAAAAAAAQIDBAUREiFRBhMxFGGBQXGRoaL/xAAZAQEAAwEBAAAAAAAAAAAAAAAAAgMEAQb/xAAeEQEBAAICAgMAAAAAAAAAAAAAAQIRAyESMTJRwf/aAAwDAQACEQMRAD8AggAwPSgAAAAAAAAAAAAAAAAAAF30hBDYyz2TwxzNSFyo17Ucm9p5IRZ9L3q2Pyb5rcvtxrEreXFV72nglh8ptVzy3juvb0q04JYLKX8HXpQsYqpK1zFX/KbQkUocfiMFFkLlRtuewumMfpURPymk6+xuhy+IpPknblr1p3FUSGVXOav7IrUT+yfTyuMvY36DLNfC1jldHIxN8U30iaT76+NF1sYccc9Xcutz7/e3V2HH5fBy5CnUbUnrqiPYzpqp+Ov1+dG3G3cddx9uyuFqs+lZy48Wrz6388evgm5DJ42piH43ELJIkq7kmemt/wAonfXgz4a/Wq4nJwTScZJ4+MbeKryXS+CPlJVl47lher769710w5S5DetJLBUjqM4onts1rfnpEMYBTbtuxkxmoAAOgAAAAAAAAAAAAAAAAAA//9k=', 'base64')
+const PHOTO = 'data:image/jpeg;base64,' + Buffer.concat([TINY_JPEG, Buffer.alloc(Math.round(PHOTO_KB * 1024))]).toString('base64')
 const url = process.env.VITE_SUPABASE_URL
 const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY
 if (!url || !key) throw new Error('Run with --env-file=.env.local')
@@ -86,7 +94,7 @@ async function refresh(bot) {
       const key = `${round.status}:${round.id}`
       if (bot.round?.status !== round.status || bot.round?.id !== round.id) mark(key)
       bot.round = round
-      if (round.status === 'open' && round.mode === 'text' && !bot.answered.has(round.id)) answer(bot, round)
+      if (round.status === 'open' && !bot.answered.has(round.id)) answer(bot, round)
     }
   }
   await loadOwnPlayer(bot)
@@ -109,7 +117,10 @@ function answer(bot, round) {
   setTimeout(async () => {
     // a share of bots type the poison word (set the round's poison to match), the rest pick a fruit
     const text = Math.random() < POISON ? POISON_WORD : ANSWERS[Math.floor(Math.random() * ANSWERS.length)]
-    const { error } = await bot.sb.rpc('submit_answer', { p_round_id: round.id, p_answer: text })
+    const { error } =
+      round.mode === 'cam'
+        ? await bot.sb.rpc('submit_cam_photo', { p_round_id: round.id, p_photo: PHOTO })
+        : await bot.sb.rpc('submit_answer', { p_round_id: round.id, p_answer: text })
     if (error) errors.push(`${bot.name} submit: ${error.message}`)
     else mark(`answered:${round.id}`)
   }, delay)

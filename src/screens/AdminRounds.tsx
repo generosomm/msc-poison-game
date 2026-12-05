@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { formatCountdown, useServerNow } from '../lib/clock'
-import { useAnswers } from '../lib/live'
+import { useAnswers, useCamPhotoList } from '../lib/live'
 import { parseRounds } from '../lib/rounds'
 import { supabase } from '../lib/supabase'
 import type { Answer, Game, Level, Player, Round, RoundWithSecret } from '../lib/types'
@@ -420,10 +420,13 @@ function RunningRound({
         </p>
       )}
       {round.mode === 'cam' && (
-        <p className="hint">
-          Players show their answer on camera. Reveal when the timer ends, then mark everyone showing the poison as
-          Out in the player list. <JumpToRoster />
-        </p>
+        <>
+          <p className="hint">
+            Players send a photo and show their answer on camera. Reveal when the timer ends, then mark everyone showing
+            the poison as Out (in the photos below or the player list). <JumpToRoster />
+          </p>
+          <CamPhotos round={round} players={players} active={!timerDone} onChange={onChange} />
+        </>
       )}
       <div className="row">
         {!timerDone && (
@@ -601,6 +604,131 @@ function SuddenDeathRunning({
         </p>
       )}
     </fieldset>
+  )
+}
+
+/**
+ * Cam rounds: every photo with the player's name, Out and Revive. Officers only (RLS);
+ * never on the host screen. The list polls without image data; each photo loads once.
+ */
+function CamPhotos({
+  round,
+  players,
+  active,
+  onChange,
+}: {
+  round: Round
+  players: Player[]
+  active: boolean
+  onChange: () => void
+}) {
+  const rows = useCamPhotoList(round.id, active)
+  const [photos, setPhotos] = useState<Record<string, string>>({})
+  const loading = useRef(new Set<string>())
+  const [query, setQuery] = useState('')
+  const [big, setBig] = useState<string | null>(null)
+  const { busy, error, run } = useAction()
+
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+  // fetch photos not loaded yet, 10 at a time. A re-render never cancels a fetch in
+  // flight (that would drop its photos); a failed batch is retried on the next poll.
+  useEffect(() => {
+    const missing = rows.map((r) => r.player_id).filter((id) => !photos[id] && !loading.current.has(id))
+    if (missing.length === 0) return
+    missing.forEach((id) => loading.current.add(id))
+    ;(async () => {
+      for (let i = 0; i < missing.length; i += 10) {
+        const ids = missing.slice(i, i + 10)
+        const { data } = await supabase.from('cam_photos').select('player_id, photo').eq('round_id', round.id).in('player_id', ids)
+        ids.forEach((id) => loading.current.delete(id))
+        if (!mounted.current) return
+        if (data) setPhotos((prev) => ({ ...prev, ...Object.fromEntries(data.map((d) => [d.player_id, d.photo])) }))
+      }
+    })()
+  }, [rows, photos, round.id])
+
+  const byId = new Map(players.map((p) => [p.id, p]))
+  const sentIds = new Set(rows.map((r) => r.player_id))
+  // players in this round: still in, or out during it
+  const inRound = players.filter((p) => p.status === 'alive' || p.eliminated_round_id === round.id)
+  const missingNames = inRound.filter((p) => p.status === 'alive' && !sentIds.has(p.id))
+  const q = query.trim().toLowerCase()
+  const shown = rows
+    .map((r) => ({ ...r, player: byId.get(r.player_id) }))
+    .filter((r) => r.player && (!q || r.player.full_name.toLowerCase().includes(q)))
+
+  async function act(fn: 'eliminate_player' | 'revive_player', id: string) {
+    const args = fn === 'eliminate_player' ? { p_player_id: id, p_reason: 'cam' } : { p_player_id: id }
+    if ((await run(fn, args)) !== undefined) onChange()
+  }
+
+  return (
+    <details className="cam-photos" open>
+      <summary>
+        Photos: <span className="tabular">{rows.length}</span> of <span className="tabular">{inRound.length}</span> sent
+      </summary>
+      {missingNames.length > 0 && (
+        <p className="hint">
+          No photo yet ({missingNames.length}): {missingNames.map((p) => p.full_name).join(', ')}. Check them on the Teams
+          camera.
+        </p>
+      )}
+      {rows.length > 6 && (
+        <input
+          type="search"
+          aria-label="Search photos by name"
+          placeholder="Search name"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <ul className="cam-grid">
+        {shown.map(({ player_id, player }) => {
+          const p = player!
+          const out = p.status !== 'alive'
+          return (
+            <li key={player_id} className={`cam-card${out ? ' out' : ''}${big === player_id ? ' big' : ''}`}>
+              <button
+                type="button"
+                className="cam-thumb"
+                aria-label={`${big === player_id ? 'Shrink' : 'Enlarge'} the photo of ${p.full_name}`}
+                onClick={() => setBig(big === player_id ? null : player_id)}
+              >
+                {photos[player_id] ? (
+                  <img src={photos[player_id]} alt={`Photo from ${p.full_name}`} loading="lazy" />
+                ) : (
+                  <span className="hint">Loading…</span>
+                )}
+              </button>
+              <div className="cam-card-foot">
+                <span className="cam-name">{p.full_name}</span>
+                {out ? (
+                  <button type="button" className="small" disabled={busy} onClick={() => act('revive_player', p.id)}>
+                    Revive
+                  </button>
+                ) : (
+                  <button type="button" className="small danger" disabled={busy} onClick={() => act('eliminate_player', p.id)}>
+                    Out
+                  </button>
+                )}
+              </div>
+              {out && <span className="status out">{p.eliminated_reason ? OUT_LABEL[p.eliminated_reason] : 'Out'}</span>}
+            </li>
+          )
+        })}
+      </ul>
+    </details>
   )
 }
 
@@ -860,9 +988,12 @@ function RevealedRound({
         <strong className="tabular">{out}</strong>. Still alive: <strong className="tabular">{alive}</strong>.
       </p>
       {round.mode === 'cam' && (
-        <p className="hint">
-          Mark everyone who showed the poison as Out in the player list below. <JumpToRoster />
-        </p>
+        <>
+          <p className="hint">
+            Mark everyone who showed the poison as Out, in the photos below or the player list. <JumpToRoster />
+          </p>
+          <CamPhotos round={round} players={players} active={false} onChange={onChange} />
+        </>
       )}
       {alive === 0 && players.length > 0 && (
         <p className="error" role="alert">

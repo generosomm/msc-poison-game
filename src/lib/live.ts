@@ -249,3 +249,42 @@ export function useRoundResults(round: Round | null, nudge: string | null) {
   useLiveQuery(roundId ? `results:${roundId}:${active}` : null, load, null, active ? 2500 : undefined, nudge, true)
   return roundId && state?.roundId === roundId ? state.results : null
 }
+
+/** Cam rounds: whether the signed-in player already sent a photo (RLS: own rows only). */
+export function useOwnCamPhoto(roundId: string | null, playerId: string | null) {
+  const key = roundId && playerId ? `${roundId}:${playerId}` : null
+  const [state, setState] = useState<{ key: string; sent: boolean } | null>(null)
+  const load = useCallback(async () => {
+    if (!roundId || !playerId) return
+    const { data, error } = await supabase
+      .from('cam_photos')
+      .select('submitted_at')
+      .eq('round_id', roundId)
+      .eq('player_id', playerId)
+      .maybeSingle()
+    // on an error, offer the camera anyway: the server refuses a second photo (already_submitted)
+    setState({ key: `${roundId}:${playerId}`, sent: !error && data !== null })
+  }, [roundId, playerId])
+  useLiveQuery(key, load, null)
+  return {
+    sent: key !== null && state?.key === key && state.sent,
+    loaded: key !== null && state?.key === key,
+    reload: load,
+  }
+}
+
+/** Officers: who sent a photo in a cam round (no image data; polled while the round runs). */
+export function useCamPhotoList(roundId: string | null, active: boolean) {
+  const [state, setState] = useState<{ roundId: string; rows: { player_id: string; submitted_at: string }[] } | null>(null)
+  const load = useCallback(async () => {
+    if (!roundId) return
+    const { data, error } = await supabase
+      .from('cam_photos')
+      .select('player_id, submitted_at')
+      .eq('round_id', roundId)
+      .order('submitted_at')
+    if (!error && data) setState({ roundId, rows: data })
+  }, [roundId])
+  useLiveQuery(roundId ? `photos:${roundId}:${active}` : null, load, null, active ? 2500 : 10000, null, true)
+  return roundId && state?.roundId === roundId ? state.rows : []
+}
