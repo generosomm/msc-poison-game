@@ -67,7 +67,7 @@ body {
 
 .window-logo {
   display: block;
-  width: 30%;
+  width: clamp(180px, 30%, 420px); /* readable on phones too */
   height: auto;
   margin-bottom: 8px;
 }
@@ -2187,4 +2187,36 @@ textarea {
 }
 .answer-review .list-split.list-ok th {
   background: #e5f4e4;
+}
+
+/* ---------- Dec 5: light motion (transform and opacity only, so phones stay smooth) ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  /* windows rise in when they open; fill mode backwards, so no transform stays behind afterwards
+     (a lasting transform would break position: fixed inside, like the confetti) */
+  .window-stack {
+    animation: window-rise 420ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+  /* no rise on the winner screen: a transform during the rise would pin the confetti to the window */
+  .window-stack:has(.confetti) {
+    animation: none;
+  }
+  /* the Teams Party logo floats with a slight 3D tilt */
+  .window-logo {
+    animation: logo-float 6s ease-in-out infinite;
+  }
+  @keyframes window-rise {
+    from {
+      opacity: 0;
+      transform: translateY(14px) scale(0.985);
+    }
+  }
+  @keyframes logo-float {
+    0%,
+    100% {
+      transform: perspective(700px) rotateX(0deg) rotateY(-6deg) translateY(0);
+    }
+    50% {
+      transform: perspective(700px) rotateX(8deg) rotateY(6deg) translateY(-5px);
+    }
+  }
 }

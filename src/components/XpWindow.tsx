@@ -17,7 +17,7 @@ export function XpWindow({
   const className = ['window', tone === 'error' && 'window-error', wide && 'window-wide'].filter(Boolean).join(' ')
   return (
     <div className={['window-stack', wide && 'window-stack-wide'].filter(Boolean).join(' ')}>
-      <img className="window-logo" src="/logo.svg" alt="MSC Poison Game" />
+      <img className="window-logo" src="/logo.svg" alt="MS Teams Party 26" width={673} height={145} />
       <section className={className} aria-labelledby={titleId}>
         <header className="title-bar">
           <h1 id={titleId}>{title}</h1>
