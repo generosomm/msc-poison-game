@@ -447,20 +447,35 @@ function RunningRound({
         </p>
       )}
       <div className="row">
-        {!timerDone && (
-          <button type="button" className={everyoneIn ? 'primary' : undefined} disabled={busy} onClick={closeEarly}>
-            {everyoneIn ? 'Close answers now' : 'Close answers early'}
+        {!timerDone &&
+          (everyoneIn || round.mode !== 'text' ? (
+            <button type="button" className={everyoneIn ? 'primary' : undefined} disabled={busy} onClick={closeEarly}>
+              {everyoneIn ? 'Close answers now' : 'Close answers early'}
+            </button>
+          ) : (
+            // Dec 5 test: a one-click early close put out a player who was still typing
+            <ConfirmButton
+              disabled={busy}
+              onConfirm={closeEarly}
+              confirmLabel={`Close? ${Math.max(0, alive - aliveAnswered)} not answered yet (they go out)`}
+            >
+              Close answers early
+            </ConfirmButton>
+          ))}
+        {busy || !canReveal || round.mode !== 'text' || picked.size > 0 ? (
+          <button type="button" className="primary" disabled={busy || !canReveal} onClick={reveal}>
+            {busy ? 'Revealing…' : !canReveal ? 'Reveal (after the timer)' : 'Reveal the poison'}
           </button>
+        ) : (
+          // nothing ticked: confirm, so a stray click cannot skip the poison
+          <ConfirmButton
+            className="primary"
+            onConfirm={reveal}
+            confirmLabel="Reveal with no poison? Nobody goes out for the poison"
+          >
+            Reveal (no poison this round)
+          </ConfirmButton>
         )}
-        <button type="button" className="primary" disabled={busy || !canReveal} onClick={reveal}>
-          {busy
-            ? 'Revealing…'
-            : !canReveal
-              ? 'Reveal (after the timer)'
-              : round.mode === 'text' && picked.size === 0
-                ? 'Reveal (no poison this round)'
-                : 'Reveal the poison'}
-        </button>
       </div>
       {error && (
         <p className="error" role="alert">

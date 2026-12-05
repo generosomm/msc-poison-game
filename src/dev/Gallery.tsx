@@ -1,6 +1,6 @@
 // Development only (never in the live build): every player screen with sample
 // data, so layouts can be checked on any screen size without joining a real game.
-// Open /dev?s=round, add &long=1 for worst-case names and answers. /dev?s=report: a 100-player game report. /dev?s=camtyped: a typed camera round.
+// Open /dev?s=round, add &long=1 for worst-case names and answers. /dev?s=report: a 100-player game report. /dev?s=camtyped: a typed camera round. /dev?s=running: officer panel mid-round.
 import { SoundButton } from '../components/SoundButton'
 import { TitleBarControls } from '../components/titleBar'
 import { buildReport, type RawReport, type ReportRound } from '../lib/report'
@@ -93,7 +93,7 @@ export function Gallery() {
   const q = new URLSearchParams(window.location.search)
   const s = q.get('s') ?? 'join'
   const long = q.get('long') === '1'
-  if (s === 'next') {
+  if (s === 'next' || s === 'running') {
     // officer Next round panel mid-game: round 2 revealed (3 of 60 out), four rounds queued
     const ps: Player[] = Array.from({ length: 60 }, (_, i) => ({
       id: `p${i}`, game_id: 'g', auth_uid: null, rejoin_allowed: false, full_name: `Player ${i + 1}`,
@@ -104,7 +104,9 @@ export function Gallery() {
       id: `r${n}`, game_id: 'g', number: n, mode, category, status, level, sudden_death: false, on_cam: false, started_at: null, ends_at: null,
       revealed_answer: status === 'revealed' ? 'mango' : null, round_secrets: mode === 'cam' ? { poison: 'Guitar', poison_keys: ['guitar'] } : null,
     })
-    const rs = [mk(1, 'revealed', 'A TV show'), mk(2, 'revealed', 'A drink'), mk(3, 'draft', 'A campus building', 'text', 'medium'),
+    // running: round 2 open for 8 s more, nobody answered yet (close-early and no-poison confirms)
+    const r2 = s === 'running' ? { ...mk(2, 'open', 'A drink'), started_at: new Date(NOW - 60_000).toISOString(), ends_at: new Date(NOW + 8_000).toISOString() } : mk(2, 'revealed', 'A drink')
+    const rs = [mk(1, 'revealed', 'A TV show'), r2, mk(3, 'draft', 'A campus building', 'text', 'medium'),
       mk(4, 'draft', 'A number from 1 to 5', 'text', 'narrow'), mk(5, 'draft', 'Musical instrument', 'cam'), mk(6, 'draft', 'A primary color', 'text', 'narrow'),
       mk(7, 'draft', 'A movie', 'text', 'broad'), mk(8, 'draft', 'Something you would see at a beach outing with your blockmates', 'text', 'broad')]
     const g: Game = { id: 'g', title: 'MSC Poison Game', phase: 'playing', lobby_open: false, join_deadline: null, current_round_id: 'r2', target_winners: 5, created_at: new Date(NOW).toISOString(), updated_at: new Date(NOW).toISOString() }
