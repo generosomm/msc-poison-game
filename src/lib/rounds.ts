@@ -25,12 +25,9 @@ export function parseRounds(text: string, defaultLevel: Level | null = null) {
     let mode: RoundDraft['mode'] = 'text'
     if (/^(text|cam)$/i.test(parts[0] ?? '')) mode = parts.shift()!.toLowerCase() as RoundDraft['mode']
     const [category = '', poison = '', aliasText = ''] = parts
-    if (!category || (mode === 'cam' && !poison)) {
-      errors.push(
-        mode === 'cam'
-          ? `Line ${i + 1}: a cam round needs a category and the poison item.`
-          : `Line ${i + 1}: needs a category.`,
-      )
+    // a cam line without a poison item = a typed camera round (players type what they show)
+    if (!category) {
+      errors.push(`Line ${i + 1}: needs a category.`)
       return
     }
     if (category.length > 80 || poison.length > 80) {

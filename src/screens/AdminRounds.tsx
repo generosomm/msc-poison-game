@@ -15,6 +15,18 @@ const LEVELS: { key: Level; label: string }[] = [
 ]
 const LEVEL_LABEL: Record<Level, string> = { narrow: 'Narrow', medium: 'Medium', broad: 'Broad' }
 
+type RoundKind = { mode: 'text' | 'cam'; on_cam?: boolean }
+/** Typed camera rounds are text rounds underneath, flagged on_cam. */
+const modeName = (r: RoundKind) => (r.on_cam ? 'Cam (typed)' : r.mode === 'cam' ? 'Cam' : 'Text')
+const modeClass = (r: RoundKind) => `mode mode-${r.on_cam ? 'cam' : r.mode}`
+/** create_round arguments for a round type. A camera round with no poison item is a typed camera
+ *  round: players show the item and type it, and the most common typed item is the poison. */
+function roundKindArgs(mode: 'text' | 'cam', poison: string | null) {
+  const p = poison?.trim() || null
+  if (mode === 'cam' && !p) return { p_mode: 'text', p_poison: null, p_on_cam: true }
+  return { p_mode: mode, p_poison: mode === 'cam' ? p : null, p_on_cam: false }
+}
+
 /** A ready-made round from round_presets (officers only; the list is kept out of the site's code). */
 type Preset = { id: string; level: Level; mode: 'text' | 'cam'; category: string; poison: string | null }
 
@@ -158,7 +170,7 @@ function NextRound({
       {pace && <PaceNote pace={pace} alive={alive} target={target} />}
       {drafts.length > 1 && <PlayNext drafts={drafts} pickedId={round.id} onPick={setPickedId} />}
       <p className="round-title">
-        Round {round.number} · <span className={`mode mode-${round.mode}`}>{round.mode === 'cam' ? 'Cam' : 'Text'}</span>{' '}
+        Round {round.number} · <span className={modeClass(round)}>{modeName(round)}</span>{' '}
         {round.level && <span className={`level level-${round.level}`}>{LEVEL_LABEL[round.level]}</span>}{' '}
         · <strong>{round.category}</strong>
       </p>
@@ -282,7 +294,7 @@ function PlayNext({
               {!holds && <option value="">Pick one…</option>}
               {g.items.map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.number}. {d.mode === 'cam' ? 'Cam: ' : ''}
+                  {d.number}. {d.mode === 'cam' || d.on_cam ? 'Cam: ' : ''}
                   {d.category}
                 </option>
               ))}
@@ -390,7 +402,7 @@ function RunningRound({
         Round {round.number} is {timerDone ? 'waiting for the reveal' : 'running'}
       </legend>
       <p className="round-title">
-        <span className={`mode mode-${round.mode}`}>{round.mode === 'cam' ? 'Cam' : 'Text'}</span> ·{' '}
+        <span className={modeClass(round)}>{modeName(round)}</span> ·{' '}
         <strong>{round.category}</strong>
       </p>
       <p className="secret">
@@ -424,6 +436,14 @@ function RunningRound({
         <p className="hint">
           Players show their answer on camera. Reveal when the timer ends, then mark everyone showing the poison as
           Out in the player list. <JumpToRoster />
+        </p>
+      )}
+      {round.on_cam && !round.sudden_death && (
+        <p className="hint cam-check">
+          Typed camera round: players hold the item up on camera and type what it is. <strong>Before the reveal</strong>,
+          camera officers check each camera against the typed answer (Every player's answer, below) and mark anyone
+          whose camera does not match, or shows nothing, as Out in the player list. Host: reveal only when they say
+          done. <JumpToRoster />
         </p>
       )}
       <div className="row">
@@ -938,7 +958,7 @@ function RoundList({
               <tr key={r.id} className={r.id === currentId ? 'current' : undefined}>
                 <td className="tabular">{r.number}</td>
                 <td>
-                  {r.mode === 'cam' ? 'Cam' : 'Text'}
+                  {modeName(r)}
                   {r.sudden_death && <span className="sudden-tag"> Sudden death</span>}
                 </td>
                 <td>{r.category}</td>
@@ -1035,9 +1055,8 @@ function ReadyMade({
       setProgress(`Adding ${done + 1} of ${list.length}…`)
       const ok = await run('create_round', {
         p_game_id: gameId,
-        p_mode: p.mode,
+        ...roundKindArgs(p.mode, p.poison),
         p_category: p.category,
-        p_poison: p.poison,
         p_aliases: [],
         p_level: p.level,
       })
@@ -1223,7 +1242,7 @@ function PresetEditor({ presets, onEdited }: { presets: Preset[]; onEdited: () =
       </div>
       <p className="hint">
         {mode === 'cam'
-          ? 'Camera rounds need the category and the poison item (secret: only officers see it). '
+          ? 'Camera rounds: leave the poison item empty and players type what they show, so the most common item is the poison; or type the poison item(s) yourself, several with commas (secret: only officers see it). '
           : ''}
         Changes are saved for every game right away. Rounds already added to a game do not change; delete or fix those
         in All rounds.
@@ -1265,7 +1284,7 @@ function PresetEditor({ presets, onEdited }: { presets: Preset[]; onEdited: () =
         </p>
       )}
       {mode === 'cam' && shown.length === 0 && (
-        <p className="hint">No ready-made camera rounds yet. Add them below: the category and the poison item.</p>
+        <p className="hint">No ready-made camera rounds yet. Add them below: the category, and the poison item(s) only if officers pick it.</p>
       )}
       {LEVELS.map((l) => {
         const items = shown.filter((p) => p.level === l.key)
@@ -1359,7 +1378,7 @@ function PresetRow({
   const [level, setLevel] = useState<Level>(preset.level)
   const changed =
     category.trim() !== preset.category || level !== preset.level || (cam && poison.trim() !== (preset.poison ?? ''))
-  const ready = category.trim() !== '' && (!cam || poison.trim() !== '')
+  const ready = category.trim() !== ''
   function typed() {
     if (error) onTyping()
   }
@@ -1396,7 +1415,7 @@ function PresetRow({
           <input
             className="preset-poison"
             aria-label={`Poison item of ${preset.category}`}
-            placeholder="Poison item"
+            placeholder="Poison: players decide"
             value={poison}
             maxLength={80}
             onChange={(e) => {
@@ -1472,7 +1491,7 @@ function NewPreset({
   const cam = mode === 'cam'
   const [category, setCategory] = useState('')
   const [poison, setPoison] = useState('')
-  const ready = category.trim() !== '' && (!cam || poison.trim() !== '')
+  const ready = category.trim() !== ''
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!ready) return
@@ -1498,7 +1517,7 @@ function NewPreset({
           <input
             className="preset-poison"
             aria-label={`Poison item of the new ${label.toLowerCase()} category`}
-            placeholder="Poison item"
+            placeholder="Poison: players decide"
             value={poison}
             maxLength={80}
             onChange={(e) => {
@@ -1556,11 +1575,11 @@ function AddMany({
         const bar = row.indexOf('|')
         const category = bar < 0 ? row : row.slice(0, bar).trim()
         const poison = bar < 0 ? '' : row.slice(bar + 1).trim()
-        if (!category || !poison) {
-          setProblem(`Line ${i + 1} needs the poison item after a |, like: Something you can wear | Hat`)
+        if (!category) {
+          setProblem(`Line ${i + 1} has no category before the |`)
           return
         }
-        lines.push({ category, poison })
+        lines.push({ category, poison: poison || null })
       } else {
         lines.push({ category: row, poison: null })
       }
@@ -1590,13 +1609,13 @@ function AddMany({
     <form id={id} className="preset-many" onSubmit={submit}>
       <label htmlFor={`${id}-text`}>
         Add many {label.toLowerCase()} {cam ? 'camera ' : ''}categories, one per line
-        {cam ? ' (category | poison item)' : ''}
+        {cam ? ' (just the category = players decide, or category | poison items)' : ''}
       </label>
       <textarea
         id={`${id}-text`}
         rows={5}
         value={text}
-        placeholder={cam ? 'Something you can wear | Hat\nSomething for rainy days | Umbrella' : 'One category per line'}
+        placeholder={cam ? 'Something you can wear\nSomething for rainy days | Umbrella, Raincoat' : 'One category per line'}
         onChange={(e) => {
           setText(e.target.value)
           setProblem(null)
@@ -1639,7 +1658,7 @@ function QuickRound({ gameId, unused, onChange }: { gameId: string; unused: Pres
   const [poison, setPoison] = useState('')
   const [added, setAdded] = useState<string | null>(null)
   const categoryRef = useRef<HTMLInputElement>(null)
-  const ready = category.trim() !== '' && (mode === 'text' || poison.trim() !== '')
+  const ready = category.trim() !== ''
 
   async function add(event: FormEvent) {
     event.preventDefault()
@@ -1647,14 +1666,14 @@ function QuickRound({ gameId, unused, onChange }: { gameId: string; unused: Pres
     setError(null)
     const ok = await run('create_round', {
       p_game_id: gameId,
-      p_mode: mode,
+      ...roundKindArgs(mode, poison),
       p_category: category.trim(),
-      p_poison: mode === 'cam' ? poison.trim() : null,
       p_aliases: [],
       p_level: level || null,
     })
     if (!ok) return
-    setAdded(`Added: ${level ? `${LEVEL_LABEL[level]} ` : ''}${mode === 'cam' ? 'camera' : 'text'} round, ${category.trim()}.`)
+    const kind = mode === 'text' ? 'text' : poison.trim() ? 'camera' : 'typed camera'
+    setAdded(`Added: ${level ? `${LEVEL_LABEL[level]} ` : ''}${kind} round, ${category.trim()}.`)
     setCategory('')
     setPoison('')
     onChange()
@@ -1680,7 +1699,7 @@ function QuickRound({ gameId, unused, onChange }: { gameId: string; unused: Pres
       <p className="hint">
         {mode === 'text'
           ? 'Players type an answer. The most common answer becomes the poison; you pick it at the reveal.'
-          : 'Players show an item on camera. Anyone showing the poison item is out.'}
+          : 'Players hold an item up on camera AND type what it is. Leave the poison item empty and the most common typed item becomes the poison (you pick it at the reveal, like text). Or type the poison item yourself; several with commas: Hat, Cap.'}
       </p>
       <label htmlFor="quick-level">Level</label>
       <select id="quick-level" value={level} onChange={(e) => setLevel(e.target.value as Level | '')}>
@@ -1721,12 +1740,12 @@ function QuickRound({ gameId, unused, onChange }: { gameId: string; unused: Pres
       )}
       {mode === 'cam' && (
         <>
-          <label htmlFor="quick-poison">Poison item (players showing this are out)</label>
+          <label htmlFor="quick-poison">Poison item(s), optional (empty = players decide)</label>
           <input
             id="quick-poison"
             maxLength={80}
             autoComplete="off"
-            placeholder="e.g. Guitar"
+            placeholder="e.g. Hat, Cap"
             value={poison}
             onChange={(e) => setPoison(e.target.value)}
           />
@@ -1766,9 +1785,8 @@ function BulkRounds({ gameId, onChange }: { gameId: string; onChange: () => void
       setProgress(`Adding ${done + 1} of ${parsed.rounds.length}…`)
       const ok = await run('create_round', {
         p_game_id: gameId,
-        p_mode: r.mode,
+        ...roundKindArgs(r.mode, r.poison || null),
         p_category: r.category,
-        p_poison: r.poison || null,
         p_aliases: r.aliases,
         p_level: r.level,
       })
@@ -1784,7 +1802,7 @@ function BulkRounds({ gameId, onChange }: { gameId: string; onChange: () => void
     <div id="bulk-rounds" className="bulk-rounds">
       <label htmlFor="round-paste">
         One round per line. Text round: <code>text | category</code> (the most common answer becomes the poison;
-        you pick it at the reveal). Camera round: <code>cam | category | poison item</code>. Put a level first to
+        you pick it at the reveal). Camera round: <code>cam | category</code> (players type what they show) or <code>cam | category | poison item</code>. Put a level first to
         group it: <code>narrow | text | A planet</code>. You can paste straight from a sheet.
       </label>
       <div className="row">

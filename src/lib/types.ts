@@ -47,6 +47,8 @@ export type Round = {
   level: Level | null
   /** fastest answer from a player still in wins; everyone else still in goes out */
   sudden_death: boolean
+  /** typed camera round: players hold an item up on camera AND type it; a text round underneath */
+  on_cam: boolean
 }
 
 /** Officer view of a round: the round plus its secret (RLS: officers only). */

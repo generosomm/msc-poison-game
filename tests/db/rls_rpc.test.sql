@@ -231,6 +231,11 @@ do $$ begin
   assert (select level from public.rounds where id = pg_temp.id('rl')) is null, 'set_round_level clears the level';
   perform pg_temp.expect_error(format('select public.set_round_level(%L, ''hard'')', pg_temp.id('rl')), 'invalid_level');
   perform public.delete_round(pg_temp.id('rl')); -- later rounds keep their numbers
+  -- typed camera rounds: a text round flagged on_cam; a cam (officer-picked) round never is
+  assert (public.create_round(pg_temp.id('game'), 'text', 'Cam typed', null, '{}', 'medium', true)).on_cam, 'typed camera round stored';
+  assert not (public.create_round(pg_temp.id('game'), 'cam', 'Cam picked', 'Hat, Cap', '{}', null, true)).on_cam, 'on_cam only for typed rounds';
+  assert not (select on_cam from public.rounds where id = pg_temp.id('r1')), 'on_cam defaults to false';
+  perform public.delete_round(id) from public.rounds where game_id = pg_temp.id('game') and category in ('Cam typed', 'Cam picked');
 end $$;
 reset role;
 insert into public.round_presets (level, category) values ('narrow', 'Test preset');
@@ -249,7 +254,10 @@ begin
   perform pg_temp.expect_error(format('select public.save_round_preset(null, ''medium'', ''a NEW preset'')'), 'preset_exists');
   perform pg_temp.expect_error('select public.save_round_preset(null, ''hard'', ''X'')', 'invalid_level');
   perform pg_temp.expect_error('select public.save_round_preset(null, ''medium'', ''   '')', 'invalid_category');
-  perform pg_temp.expect_error('select public.save_round_preset(null, ''medium'', ''Pet'', ''cam'')', 'invalid_poison');
+  -- camera preset: poison item optional (empty = players type, the crowd decides); spaces tidied
+  assert (public.save_round_preset(null, 'medium', 'Pet', 'cam')).poison is null, 'cam preset without poison';
+  assert (public.save_round_preset(null, 'medium', 'Gadget', 'cam', ' Phone,   Laptop ')).poison = 'Phone, Laptop', 'cam preset with several poisons';
+  perform pg_temp.expect_error(format('select public.save_round_preset(null, ''medium'', ''Long'', ''cam'', %L)', repeat('x', 81)), 'invalid_poison');
   v := public.save_round_preset(v.id, 'broad', 'Renamed preset');
   assert (select level = 'broad' and category = 'Renamed preset' from public.round_presets where id = v.id), 'rename and move level';
   -- same name in another level is fine
@@ -276,6 +284,7 @@ do $$ begin
   perform pg_temp.expect_error('select public.save_round_preset(null, ''narrow'', ''Sneaky'')', 'forbidden');
   perform pg_temp.expect_error(format('select public.delete_round_preset(%L)', (select id from public.round_presets limit 1)), 'forbidden');
   perform pg_temp.expect_error('select public.delete_round_presets(array[gen_random_uuid()])', 'forbidden');
+  perform pg_temp.expect_error(format('select public.create_round(%L, ''text'', ''Sneaky'', null, ''{}'', null, true)', pg_temp.id('game')), 'forbidden');
 end $$;
 reset role;
 

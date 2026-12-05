@@ -1,6 +1,6 @@
 // Development only (never in the live build): every player screen with sample
 // data, so layouts can be checked on any screen size without joining a real game.
-// Open /dev?s=round, add &long=1 for worst-case names and answers. /dev?s=report: a 100-player game report.
+// Open /dev?s=round, add &long=1 for worst-case names and answers. /dev?s=report: a 100-player game report. /dev?s=camtyped: a typed camera round.
 import { SoundButton } from '../components/SoundButton'
 import { TitleBarControls } from '../components/titleBar'
 import { buildReport, type RawReport, type ReportRound } from '../lib/report'
@@ -75,6 +75,7 @@ function fakeReport(long: boolean) {
       mode: cam ? 'cam' : 'text',
       level: null,
       sudden_death: false,
+      on_cam: false,
       category: long && n === 2 ? 'Something you would bring to a beach outing with your blockmates' : cam ? 'Gadget' : 'Fruit',
       status: 'revealed',
       started_at: at(n * 5),
@@ -100,7 +101,7 @@ export function Gallery() {
       eliminated_round_id: i < 3 ? 'r2' : null, eliminated_at: null, joined_at: new Date(NOW).toISOString(),
     }))
     const mk = (n: number, status: Round['status'], category: string, mode: Round['mode'] = 'text', level: Round['level'] = null): RoundWithSecret => ({
-      id: `r${n}`, game_id: 'g', number: n, mode, category, status, level, sudden_death: false, started_at: null, ends_at: null,
+      id: `r${n}`, game_id: 'g', number: n, mode, category, status, level, sudden_death: false, on_cam: false, started_at: null, ends_at: null,
       revealed_answer: status === 'revealed' ? 'mango' : null, round_secrets: mode === 'cam' ? { poison: 'Guitar', poison_keys: ['guitar'] } : null,
     })
     const rs = [mk(1, 'revealed', 'A TV show'), mk(2, 'revealed', 'A drink'), mk(3, 'draft', 'A campus building', 'text', 'medium'),
@@ -155,6 +156,7 @@ export function Gallery() {
     revealed_answer: s.startsWith('sd') ? null : poison,
     level: null,
     sudden_death: s.startsWith('sd'),
+    on_cam: s === 'camtyped',
   }
   const noop = () => {}
   const screen =

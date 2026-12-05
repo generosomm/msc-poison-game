@@ -524,11 +524,14 @@ export function RoundScreen({
     )
   }
 
+  // typed camera round: hold the item up on camera AND type it (sudden death wording wins)
+  const camTyped = round.on_cam && !round.sudden_death
   return (
     <XpWindow title={round.sudden_death ? 'Sudden death: fastest answer wins' : title} tone={round.sudden_death ? 'error' : undefined}>
       {round.sudden_death && <p className="sudden-banner">Sudden death</p>}
       <p className="category-line">
-        {round.mode === 'cam' ? 'Show on camera:' : 'Category:'} <strong>{round.category}</strong>
+        {round.mode === 'cam' ? 'Show on camera:' : camTyped ? 'Show on camera and type it:' : 'Category:'}{' '}
+        <strong>{round.category}</strong>
       </p>
       <p
         className={`countdown tabular${!timeUp && remaining < 5000 ? ' urgent' : ''}`}
@@ -549,12 +552,26 @@ export function RoundScreen({
             <Icon name="check" size={14} stroke={3.4} />
           </span>{' '}
           Locked in: <strong>{answer.raw}</strong>.{' '}
-          {round.sudden_death ? 'The fastest answer wins. Watch the host screen…' : timeUp ? 'Waiting for the reveal…' : 'Wait for the timer.'}
+          {round.sudden_death
+            ? 'The fastest answer wins. Watch the host screen…'
+            : camTyped
+              ? 'Keep it up on your camera until the reveal.'
+              : timeUp
+                ? 'Waiting for the reveal…'
+                : 'Wait for the timer.'}
         </p>
       ) : timeUp ? (
         <p className="error">No answer was sent this round. Waiting for the reveal…</p>
       ) : loaded ? (
-        <AnswerForm roundId={round.id} onSent={reload} />
+        <>
+          {camTyped && (
+            <p className="hint">
+              Hold the item up on your Teams camera, then type what it is. Officers check that your camera matches what
+              you typed.
+            </p>
+          )}
+          <AnswerForm roundId={round.id} onSent={reload} />
+        </>
       ) : (
         <p role="status">Checking your answer…</p>
       )}

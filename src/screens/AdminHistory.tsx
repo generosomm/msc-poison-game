@@ -362,7 +362,7 @@ function RoundDetails({ summary: s }: { summary: Report['rounds'][number] }) {
     <details className="how-to round-report">
       <summary>
         <span>
-          Round {round.number} · {round.sudden_death ? 'Sudden death' : round.mode === 'cam' ? 'Camera' : 'Text'} · {round.category}
+          Round {round.number} · {round.sudden_death ? 'Sudden death' : round.on_cam ? 'Camera (typed)' : round.mode === 'cam' ? 'Camera' : 'Text'} · {round.category}
         </span>
         <span className="round-meta">
           {s.revealed ? `${s.out.length} out · ${s.aliveAfter} left` : 'not revealed'}

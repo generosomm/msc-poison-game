@@ -52,22 +52,28 @@ If something goes wrong (lag, a troll answer), the officers can **Undo** and pla
 
 ## Game 2: Cam mode
 
-**The idea:** every round shows a **category**, like "Something you can wear". Everyone grabs a real item and holds it up on their **Teams camera**. Before the round, the officers secretly picked a **poison item**: everyone showing it is **out**. Nobody types an answer and the site takes no photos: the officers watch the cameras.
+**The idea:** every round shows a **category**, like "Something you can wear". Everyone grabs a real item from home, holds it up on their **Teams camera**, and **types what it is** on their phone. Like Game 1, the **most common item is the poison**: everyone who typed it is **out**. So grab something that fits but that nobody else will think of. The site takes no photos: the officers watch the cameras.
 
 **Each round:**
 
-1. Read the category on the Teams screen or your phone, get an item, and hold it up on your Teams camera before the timer ends.
-2. Keep holding it. The host reveals the poison item, and your phone says the officers are checking the cameras.
-3. The camera officers mark out everyone showing the poison item. A player marked out sees the out screen within a few seconds; survivors find out when the next round starts.
+1. Read the category on the Teams screen or your phone, get an item, hold it up on your Teams camera, and type what it is before the timer ends. You cannot change it after sending.
+2. Keep holding it up. Before the reveal, the camera officers check that each camera matches what that player typed.
+3. The host reveals the poison. Your phone says whether you **survived** or are **out**.
 
-**You are out if:** you show the poison item. (Decide and announce before the game whether a camera that is off or shows nothing also counts as out; the officers mark those by hand.)
+**You are out if:**
 
-**The last few players:** sudden death works with typed answers only, so when 2 to 5 are left the officers add one text round and play it as sudden death (fastest typed answer wins), as in Game 1.
+- you typed the poison item (spellings of the same item count as one: "cap", "caps");
+- you did **not type** an item before the timer ended;
+- your camera shows nothing, or does not match what you typed (the camera officers mark you out before the reveal).
+
+**The last few players:** sudden death is the same as Game 1: the fastest typed answer that fits the category wins.
+
+**Officer option:** for a round, the officers may type the **poison item(s)** themselves instead (several with commas, like "Hat, Cap"). Then players only show an item on camera, and the officers mark out everyone showing a poison item after the reveal. Leave the poison empty to let the players decide.
 
 **Rules to announce (Game 2):**
 
-- Hold up a real item on your Teams camera before the timer ends, and keep it there until the officers say they are done.
-- The poison item was picked by the officers before the round. Anyone showing it is out.
+- Hold up a real item on your Teams camera **and** type what it is before the timer ends. Keep it up until the reveal.
+- The most common item is the poison. No item typed = out. Camera off, empty, or not matching what you typed = out.
 - Keep the game page open on your phone to see if you are out.
 - A wrong elimination: message the host in the Teams chat right away; officers can bring you back.
 
@@ -79,7 +85,7 @@ If something goes wrong (lag, a troll answer), the officers can **Undo** and pla
 | 0:05 to 0:10 | **Game 1 (Text mode)**: lobby open, everyone joins |
 | 0:10 to 0:30 | Text rounds (about 2 to 3 minutes each with the reveal), then sudden death for the last 2 to 5: **winner 1**. End Game 1 |
 | 0:30 to 0:35 | **Game 2 (Cam mode)**: host explains the Game 2 rules, everyone joins again with the same link |
-| 0:35 to 0:52 | Camera rounds, then one text round as sudden death: **winner 2** |
+| 0:35 to 0:52 | Camera rounds (hold it up and type it), then sudden death: **winner 2** |
 | 0:52 to 1:00 | Winners announced; certificate awards picked from the game reports |
 
 This is a guide, not a fixed schedule: the host can play more or fewer rounds.
@@ -92,13 +98,15 @@ Each game has a **report** on the officer page (**Past games and reports**) with
 - **Crowd reader**: was most often in the biggest group that was not the poison.
 - **Wittiest answer**: officers pick from the list of one-of-a-kind answers.
 
+For the committee's own awards (for example **Last Text Standing** from the Game 1 report and **Camera Ready Survivor** from the Game 2 report), use each report's list of every player's result per round. Game 2 reports also list the item each player typed.
+
 ## For officers: who does what
 
 | Role | Does |
 | --- | --- |
 | **Host** (1) | Shares only the **host window** in Teams with computer sound on, starts rounds, ticks the poison and presses **Reveal**, runs sudden death, ends the game |
 | **Answer reviewers** (1 to 2) | Game 1: before each reveal, mark troll answers **Out: troll** and tell the host which spellings are the same answer |
-| **Camera officers** (2 to 3) | Game 2: each watches part of the Teams grid and marks players with the poison item **Out** |
+| **Camera officers** (2 to 3) | Game 2: each watches part of the Teams grid and, before the reveal, marks **Out** anyone whose camera shows nothing or does not match what they typed (officer-picked rounds: anyone showing the poison item, after the reveal) |
 | **Attendance checker** (1) | Compares the roster with the Teams attendance list |
 
 Never share the officer page: it shows the poison.
@@ -107,17 +115,17 @@ Never share the officer page: it shows the poison.
 
 On the officer page, **Add rounds > Ready-made rounds** adds the committee's list in one go. There is one row per round type, since the two games are separate:
 - **Text**: Narrow, Medium, Broad or All text, for Game 1.
-- **Camera**: Narrow, Medium, Broad or All camera, for Game 2. Each ready-made camera round already has its poison item.
+- **Camera**: Narrow, Medium, Broad or All camera, for Game 2. A ready-made camera round with no poison item lets the players decide (most common typed item); one with poison item(s) uses those.
 
 To change the list, press **Edit list** beside "Ready-made rounds", then pick **Text rounds** or **Camera rounds** at the top:
 - **Rename** a category (or change a camera round's poison item): change the text, then **Save** (or **Cancel**).
 - **Move** it to another level: pick the level, then **Save**.
 - **Delete** one: **Delete**, then **Delete?** to confirm.
 - **Delete many**: tick the boxes beside the categories, or tick **Select all** (the whole list) or **Select all narrow / medium / broad** (one level), then press **Delete selected** and **Delete N?** to confirm. It cannot be undone.
-- **Add** one: type it in the "Add a … category" box at the end of a level (camera: also the **Poison item**) and press **Add**.
-- **Add many**: press **Add many …** under a level, paste one category per line, and press **Add all**. For camera rounds write each line as `category | poison item`, for example `Something you can wear | Hat`. Lines already in that level are skipped.
+- **Add** one: type it in the "Add a … category" box at the end of a level (camera: the **Poison item** is optional; empty = players decide) and press **Add**.
+- **Add many**: press **Add many …** under a level, paste one category per line, and press **Add all**. For camera rounds write just the category (players decide), or `category | poison items`, for example `Something you can wear | Hat, Cap`. Lines already in that level are skipped.
 
-Changes are saved for every game right away. Rounds already added to a game do not change: fix or delete those in **All rounds**. The same category cannot be in one level twice. Press **Done editing** to close the editor. The camera poison items are secret: never share the officer page.
+Changes are saved for every game right away. Rounds already added to a game do not change: fix or delete those in **All rounds**. The same category cannot be in one level twice. Press **Done editing** to close the editor. Any camera poison items are secret: never share the officer page.
 
 ## Common questions
 

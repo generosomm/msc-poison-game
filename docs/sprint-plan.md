@@ -22,7 +22,7 @@ Never cut: join + lock, grouped review, reveal, revive, reconnect refetch, secre
 
 ## Current handoff
 
-**Dec 5 (event day, before 6 PM):** live on main: sudden death for the last 2 to 5 players (fastest answer wins), and officers edit the ready-made list with **Edit list** beside Ready-made rounds (select all / delete selected, add many by pasting, and ready-made camera rounds with their poison item). Committee guide for the whole game: [how-to-play.md](how-to-play.md). Cam photos (capture on the phone, officers check) are built on branch `cam-photos` but **not used tonight**; camera rounds stay Teams camera + officers marking Out by hand. No pushes to main from 6 PM until the event ends.
+**Dec 5 (event day, before 6 PM):** live on main: sudden death for the last 2 to 5 players (fastest answer wins), and officers edit the ready-made list with **Edit list** beside Ready-made rounds (select all / delete selected, add many by pasting, and ready-made camera rounds). Typed camera rounds (Merwin's pick, the GC agreed): a camera round with no poison item has players hold the item up and type it; the most common typed item is the poison; camera officers mark mismatches before the reveal. Officer-picked poison items still work, several with commas. Not checked on a real phone yet. Committee guide for the whole game: [how-to-play.md](how-to-play.md). Cam photos (capture on the phone, officers check) are built on branch `cam-photos` but **not used tonight**; camera rounds stay Teams camera + officers marking Out by hand. No pushes to main from 6 PM until the event ends.
 
 Earlier notes (Dec 4):
 
