@@ -44,6 +44,12 @@ Crowd poison (Dec 4 evening, game "Crowd test (Claude)"): 100 bots + one real br
 
 Cam rounds (Dec 4, about 8:30 PM, live site): officer on localhost, one phone-size browser on the live site, 20 bots; cam Fruit/Banana, text Color, cam Animal/Dog, revive, end. 0 bot errors. Found and fixed: (1) a browser holding a login deleted by the cleanup could not join ("Something went wrong", 409); it now starts a fresh login and retries (checked with that same stale login). (2) At a cam reveal every phone said "You survived!" before officers checked cameras; now "Keep it on camera, officers are checking" (checked). (3) A phone marked out took up to 10 s to notice; now 3 s polling during the camera check (measured: out screen within about 1 s of the click). Also seen working: lock-in stamp, text survive screen, host count going down live as officers mark players out. Test data deleted afterwards; a fresh empty "MSC Poison Game" was left in the lobby (closed).
 
+## Ready-made list editor (Dec 5, localhost against the live database)
+
+DB tests (`npm run test:db -- --migration supabase/migrations/20261205070000_edit_round_presets.sql`): add with trimmed spaces, same category in a level refused (any case), bad level, empty category, cam without a poison, rename, move to another level (goes to the end), same name in another level allowed, delete, deleting or saving a missing one, players refused. All passed; the suite fails without the migration.
+
+In the browser (officer page, Chad's lobby game left untouched): **Edit list** opened the whole list; added "  Claude   test preset  " to Narrow (saved trimmed, Narrow 17); an existing Narrow category typed in lower case refused with the error under the Add box; renamed it and moved it to Broad (Narrow 16, Broad 17, the Broad add button updated); deleted it (counts back to where they started, 0 test rows in the database). Phone width 375 px: rows wrap, no sideways scroll (emulation, not a real phone).
+
 ## Click-testing officer + player in one browser
 
 Officer and player share browser storage on the same address, so use two origins: officer at `http://localhost:5173/admin`, player at `http://[::1]:5173/`. A private window works too. Test officer login: `TEST_OFFICER_EMAIL` / `TEST_OFFICER_PASSWORD` in `.env.local` (delete the account before the event).

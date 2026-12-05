@@ -25,6 +25,7 @@ No Vercel serverless functions. Every rule (timer, secrecy, elimination) lives i
 | `round_secrets` | round_id, poison, aliases[] | admins only |
 | `players` | id (own uuid), auth_uid (unique, nullable), rejoin_allowed, game_id, full_name, name_key (unique per game), status (`alive`/`eliminated`), eliminated_round_id, eliminated_reason, consent_at | own row (`auth_uid = auth.uid()`); admins all |
 | `answers` | round_id, player_id, raw, normalized, submitted_at; unique (round_id, player_id) | own rows; admins all |
+| `round_presets` | id, level (`narrow`/`medium`/`broad`), mode, category, poison, position (Dec 5) | admins only; changed only through `save_round_preset` / `delete_round_preset` |
 | `admins` | user_id | admins |
 
 Direct inserts/updates are denied to players. Everything goes through RPCs.
@@ -42,7 +43,7 @@ The player id is separate from the device session on purpose: if a phone dies or
 ## RPCs
 
 Player: `server_now()`, `join_game(full_name, consent)` (also rebinds a reset player), `submit_answer(round_id, text)`.
-Admin (each checks `is_admin()`): `set_lobby(open, deadline)`, `create_round(mode, category, poison, aliases)`, `start_round(round_id, seconds)`, `close_round`, `eliminate_answer_group(round_id, normalized)`, `reveal_round` (poison matches + non-submitters, one transaction), `eliminate_player`, `revive_player`, `undo_round`, `reset_player_device`, `end_game`, and since migration 006 `delete_round` (drafts, renumbers), `remove_player` (fake or rude names), `round_results` (what `/host` may show: answered count; answer groups only after the reveal; since migration 008 every group plus `no_answer` and `ruled_out` counts so the screen adds up, troll groups only counted, never shown, no names), and since migration 007 `set_target_winners(game_id, target)` (1 to 100 or null; a display goal only, the game never ends by itself).
+Admin (each checks `is_admin()`): `set_lobby(open, deadline)`, `create_round(mode, category, poison, aliases)`, `start_round(round_id, seconds)`, `close_round`, `eliminate_answer_group(round_id, normalized)`, `reveal_round` (poison matches + non-submitters, one transaction), `eliminate_player`, `revive_player`, `undo_round`, `reset_player_device`, `end_game`, and since migration 006 `delete_round` (drafts, renumbers), `remove_player` (fake or rude names), `round_results` (what `/host` may show: answered count; answer groups only after the reveal; since migration 008 every group plus `no_answer` and `ruled_out` counts so the screen adds up, troll groups only counted, never shown, no names), and since migration 007 `set_target_winners(game_id, target)` (1 to 100 or null; a display goal only, the game never ends by itself). Dec 5: `set_round_level` (narrow/medium/broad), `start_sudden_death(round_id, seconds)` + `reveal_sudden_death(round_id)` (fastest answer from a player still in wins), and `save_round_preset(id, level, category, mode, poison)` / `delete_round_preset(id)` for the ready-made list (null id adds; trims the category, 1 to 80 characters, refuses the same category twice in a level with `preset_exists`; a moved category goes to the end of its new level).
 
 Rules inside the RPCs:
 - Timer is the server's `ends_at`; `submit_answer` refuses after `ends_at` + 2 s grace. Clients show a countdown corrected by `server_now()`.

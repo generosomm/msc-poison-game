@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { formatCountdown, useServerNow } from '../lib/clock'
 import { useAnswers } from '../lib/live'
@@ -16,24 +16,25 @@ const LEVELS: { key: Level; label: string }[] = [
 const LEVEL_LABEL: Record<Level, string> = { narrow: 'Narrow', medium: 'Medium', broad: 'Broad' }
 
 /** A ready-made round from round_presets (officers only; the list is kept out of the site's code). */
-type Preset = { level: Level; mode: 'text' | 'cam'; category: string; poison: string | null }
+type Preset = { id: string; level: Level; mode: 'text' | 'cam'; category: string; poison: string | null }
 
 function usePresets() {
   const [presets, setPresets] = useState<Preset[]>([])
+  const query = () => supabase.from('round_presets').select('id, level, mode, category, poison').order('position')
+  const reload = useCallback(async () => {
+    const { data } = await query()
+    if (data) setPresets(data as Preset[])
+  }, [])
   useEffect(() => {
     let live = true
-    supabase
-      .from('round_presets')
-      .select('level, mode, category, poison')
-      .order('position')
-      .then(({ data }) => {
-        if (live && data) setPresets(data as Preset[])
-      })
+    query().then(({ data }) => {
+      if (live && data) setPresets(data as Preset[])
+    })
     return () => {
       live = false
     }
   }, [])
-  return presets
+  return { presets, reload }
 }
 
 const SECONDS = [10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 300, 600]
@@ -988,7 +989,7 @@ function RoundList({
 
 function AddRounds({ gameId, rounds, onChange }: { gameId: string; rounds: RoundWithSecret[]; onChange: () => void }) {
   const [bulk, setBulk] = useState(false)
-  const presets = usePresets()
+  const { presets, reload: reloadPresets } = usePresets()
   // ready-made rounds this game does not have yet (same category, any case)
   const unused = useMemo(() => {
     const have = new Set(rounds.map((r) => r.category.trim().toLowerCase()))
@@ -997,7 +998,7 @@ function AddRounds({ gameId, rounds, onChange }: { gameId: string; rounds: Round
   return (
     <fieldset className="group">
       <legend>Add rounds</legend>
-      {presets.length > 0 && <ReadyMade gameId={gameId} unused={unused} onChange={onChange} />}
+      <ReadyMade gameId={gameId} presets={presets} unused={unused} onChange={onChange} onEdited={reloadPresets} />
       <QuickRound gameId={gameId} unused={unused} onChange={onChange} />
       <div className="row bulk-toggle">
         <button type="button" className="small" aria-expanded={bulk} aria-controls="bulk-rounds" onClick={() => setBulk(!bulk)}>
@@ -1010,9 +1011,22 @@ function AddRounds({ gameId, rounds, onChange }: { gameId: string; rounds: Round
 }
 
 /** The ready-made list: add a whole level (or all of it) in one go. Skips categories this game already has. */
-function ReadyMade({ gameId, unused, onChange }: { gameId: string; unused: Preset[]; onChange: () => void }) {
+function ReadyMade({
+  gameId,
+  presets,
+  unused,
+  onChange,
+  onEdited,
+}: {
+  gameId: string
+  presets: Preset[]
+  unused: Preset[]
+  onChange: () => void
+  onEdited: () => Promise<void>
+}) {
   const { busy, error, setError, run } = useAction()
   const [progress, setProgress] = useState<string | null>(null)
+  const [editing, setEditing] = useState(false)
 
   async function add(list: Preset[]) {
     setError(null)
@@ -1037,8 +1051,22 @@ function ReadyMade({ gameId, unused, onChange }: { gameId: string; unused: Prese
   const byLevel = LEVELS.map((l) => ({ ...l, items: unused.filter((p) => p.level === l.key) }))
   return (
     <div className="ready-made">
-      <p className="ready-made-title">Ready-made rounds</p>
-      {unused.length === 0 ? (
+      <div className="ready-made-head">
+        <p className="ready-made-title">Ready-made rounds</p>
+        <button
+          type="button"
+          className="small"
+          aria-expanded={editing}
+          aria-controls="preset-editor"
+          onClick={() => setEditing(!editing)}
+        >
+          {editing ? 'Done editing' : 'Edit list'}
+        </button>
+      </div>
+      {editing && <PresetEditor presets={presets} onEdited={onEdited} />}
+      {presets.length === 0 ? (
+        <p className="hint">The ready-made list is empty. Press Edit list to add categories.</p>
+      ) : unused.length === 0 ? (
         <p className="hint">All ready-made rounds are already in this game.</p>
       ) : (
         <div className="row">
@@ -1068,6 +1096,211 @@ function ReadyMade({ gameId, unused, onChange }: { gameId: string; unused: Prese
         </p>
       )}
     </div>
+  )
+}
+
+/**
+ * Edit the ready-made list (officers only, saved in the database for every game):
+ * rename a category, move it to another level, delete it, or add one per level.
+ * Rounds already added to a game are copies and do not change.
+ */
+function PresetEditor({ presets, onEdited }: { presets: Preset[]; onEdited: () => Promise<void> }) {
+  const { busy, error, setError, run } = useAction()
+  // which row or Add box the last error belongs to, so it shows right where the officer typed
+  const [errorAt, setErrorAt] = useState<string | null>(null)
+  const errorFor = (key: string) => (errorAt === key ? error : null)
+  async function save(preset: Preset | null, level: Level, category: string) {
+    setError(null)
+    setErrorAt(preset?.id ?? `new-${level}`)
+    const saved = await run<Preset>('save_round_preset', {
+      p_id: preset?.id ?? null,
+      p_level: level,
+      p_category: category,
+      p_mode: preset?.mode ?? 'text',
+      p_poison: preset?.poison ?? null,
+    })
+    await onEdited()
+    return saved ?? null
+  }
+  const clearError = () => setError(null)
+  async function remove(id: string) {
+    setError(null)
+    setErrorAt(id)
+    await run('delete_round_preset', { p_id: id })
+    await onEdited()
+  }
+  return (
+    <div id="preset-editor" className="preset-editor">
+      <p className="hint">
+        Changes are saved for every game right away. Rounds already added to this game do not change; delete or fix
+        those in All rounds.
+      </p>
+      {error && errorAt && !presets.some((p) => p.id === errorAt) && !errorAt.startsWith('new-') && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {LEVELS.map((l) => {
+        const items = presets.filter((p) => p.level === l.key)
+        return (
+          <section key={l.key} className="preset-level" aria-labelledby={`preset-head-${l.key}`}>
+            <h3 id={`preset-head-${l.key}`} className={`level level-${l.key}`}>
+              {l.label} (<span className="tabular">{items.length}</span>)
+            </h3>
+            <ul className="preset-list">
+              {items.map((p) => (
+                <PresetRow
+                  key={p.id}
+                  preset={p}
+                  busy={busy}
+                  error={errorFor(p.id)}
+                  onSave={save}
+                  onDelete={remove}
+                  onTyping={clearError}
+                />
+              ))}
+            </ul>
+            <NewPreset
+              level={l.key}
+              label={l.label}
+              busy={busy}
+              error={errorFor(`new-${l.key}`)}
+              onSave={save}
+              onTyping={clearError}
+            />
+          </section>
+        )
+      })}
+    </div>
+  )
+}
+
+function PresetRow({
+  preset,
+  busy,
+  error,
+  onSave,
+  onDelete,
+  onTyping,
+}: {
+  preset: Preset
+  busy: boolean
+  error: string | null
+  onSave: (preset: Preset | null, level: Level, category: string) => Promise<Preset | null>
+  onDelete: (id: string) => Promise<void>
+  onTyping: () => void
+}) {
+  const [category, setCategory] = useState(preset.category)
+  const [level, setLevel] = useState<Level>(preset.level)
+  const changed = category.trim() !== preset.category || level !== preset.level
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (!changed) return
+    const saved = await onSave(preset, level, category)
+    // show the text as the server saved it (spaces collapsed), so Save/Cancel go away
+    if (saved) setCategory(saved.category)
+  }
+  return (
+    <li>
+      <form className="preset-row" onSubmit={submit}>
+        <input
+          aria-label={`Category: ${preset.category}`}
+          value={category}
+          maxLength={80}
+          onChange={(e) => {
+            setCategory(e.target.value)
+            if (error) onTyping()
+          }}
+        />
+        <select
+          aria-label={`Level of ${preset.category}`}
+          value={level}
+          onChange={(e) => {
+            setLevel(e.target.value as Level)
+            if (error) onTyping()
+          }}
+        >
+          {LEVELS.map((l) => (
+            <option key={l.key} value={l.key}>
+              {l.label}
+            </option>
+          ))}
+        </select>
+        {changed ? (
+          <>
+            <button type="submit" className="small primary" disabled={busy || !category.trim()}>
+              Save
+            </button>
+            <button
+              type="button"
+              className="small"
+              onClick={() => {
+                setCategory(preset.category)
+                setLevel(preset.level)
+                if (error) onTyping()
+              }}
+            >
+              Cancel
+            </button>
+          </>
+        ) : (
+          <ConfirmButton className="small" disabled={busy} confirmLabel="Delete?" onConfirm={() => onDelete(preset.id)}>
+            Delete
+          </ConfirmButton>
+        )}
+      </form>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </li>
+  )
+}
+
+function NewPreset({
+  level,
+  label,
+  busy,
+  error,
+  onSave,
+  onTyping,
+}: {
+  level: Level
+  label: string
+  busy: boolean
+  error: string | null
+  onSave: (preset: Preset | null, level: Level, category: string) => Promise<Preset | null>
+  onTyping: () => void
+}) {
+  const [category, setCategory] = useState('')
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (category.trim() && (await onSave(null, level, category))) setCategory('')
+  }
+  return (
+    <>
+      <form className="preset-row preset-new" onSubmit={submit}>
+        <input
+          aria-label={`New ${label.toLowerCase()} category`}
+          placeholder={`Add a ${label.toLowerCase()} category`}
+          value={category}
+          maxLength={80}
+          onChange={(e) => {
+            setCategory(e.target.value)
+            if (error) onTyping()
+          }}
+        />
+        <button type="submit" className="small" disabled={busy || !category.trim()}>
+          Add
+        </button>
+      </form>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </>
   )
 }
 

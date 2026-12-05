@@ -22,6 +22,10 @@ Never cut: join + lock, grouped review, reveal, revive, reconnect refetch, secre
 
 ## Current handoff
 
+**Dec 5 (event day, before 6 PM):** live on main: sudden death for the last 2 to 5 players (fastest answer wins), and officers edit the ready-made list with **Edit list** beside Ready-made rounds. Committee guide for the whole game: [how-to-play.md](how-to-play.md). Cam photos (capture on the phone, officers check) are built on branch `cam-photos` but **not used tonight**; camera rounds stay Teams camera + officers marking Out by hand. No pushes to main from 6 PM until the event ends.
+
+Earlier notes (Dec 4):
+
 **[S06 crowd poison](sprints/S06.md) is built and live (Dec 4, about 8 PM)**; committee test run proposed for 9 PM. Merwin realized the app makes officers pick the poison, but the game he meant is: officers set only the category, the most common answer is the poison, officers take out trolls and merge spellings ("mango", "mangga", "manggo") by hand before the reveal. Text rounds only; cam rounds keep an officer-picked poison. AI spelling grouping only later, if time allows.
 
 Where things stand (Dec 4, about 5 PM):

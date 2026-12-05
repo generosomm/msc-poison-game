@@ -239,10 +239,32 @@ do $$ begin
   assert (select count(*) from public.round_presets where category = 'Test preset') = 1, 'officers read presets';
 end $$;
 reset role;
+-- Officers edit the ready-made list
+select pg_temp.as_user(pg_temp.id('a1'));
+do $$
+declare v public.round_presets;
+begin
+  v := public.save_round_preset(null, 'medium', '  A  new   preset ', 'text', 'ignored');
+  assert v.category = 'A new preset' and v.poison is null and v.level = 'medium', 'add trims, text has no poison';
+  perform pg_temp.expect_error(format('select public.save_round_preset(null, ''medium'', ''a NEW preset'')'), 'preset_exists');
+  perform pg_temp.expect_error('select public.save_round_preset(null, ''hard'', ''X'')', 'invalid_level');
+  perform pg_temp.expect_error('select public.save_round_preset(null, ''medium'', ''   '')', 'invalid_category');
+  perform pg_temp.expect_error('select public.save_round_preset(null, ''medium'', ''Pet'', ''cam'')', 'invalid_poison');
+  v := public.save_round_preset(v.id, 'broad', 'Renamed preset');
+  assert (select level = 'broad' and category = 'Renamed preset' from public.round_presets where id = v.id), 'rename and move level';
+  -- same name in another level is fine
+  perform public.save_round_preset(null, 'narrow', 'Renamed preset');
+  assert public.delete_round_preset(v.id), 'delete';
+  perform pg_temp.expect_error(format('select public.delete_round_preset(%L)', v.id), 'preset_not_found');
+  perform pg_temp.expect_error(format('select public.save_round_preset(%L, ''narrow'', ''Gone'')', v.id), 'preset_not_found');
+end $$;
+reset role;
 select pg_temp.as_user(pg_temp.id('b1'));
 do $$ begin
   assert (select count(*) from public.round_presets) = 0, 'players cannot read presets';
   perform pg_temp.expect_error(format('select public.set_round_level(%L, ''narrow'')', pg_temp.id('r1')), 'forbidden');
+  perform pg_temp.expect_error('select public.save_round_preset(null, ''narrow'', ''Sneaky'')', 'forbidden');
+  perform pg_temp.expect_error(format('select public.delete_round_preset(%L)', (select id from public.round_presets limit 1)), 'forbidden');
 end $$;
 reset role;
 

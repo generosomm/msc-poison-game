@@ -1,13 +1,13 @@
 # Product: MSC Poison Answer Game
 
-Status: plan, not built. Event: **Dec 5, 2026**, online over MS Teams, ~80 players.
+Status: built and live. Plain-language guide for the committee: [docs/how-to-play.md](docs/how-to-play.md). Event: **Dec 5, 2026**, online over MS Teams, ~80 players.
 Client: Microsoft Student Community (MSC) NU Laguna, Gaming Committee. Builder: Merwin (solo, with Claude).
 
 ## The game in one paragraph
 
-The host shows a category (e.g. "NU-L Office"). Every alive player secretly submits an answer before the timer ends. The **most common answer is the poison** (decided Dec 4, [S06](docs/sprints/S06.md)): before the reveal, officers take out troll or off-category answers and group spellings of the same answer ("mango", "mangga", "manggo"), then tick the poison group(s). On reveal, everyone who gave the poison is eliminated, plus anyone who did not answer. Rounds repeat until a few winners are left. A second mode, the **cam round**, keeps an officer-picked poison: players hold up a real item on their Teams camera and officers eliminate whoever shows the poison item.
+The host shows a category (e.g. "NU-L Office"). Every alive player secretly submits an answer before the timer ends. The **most common answer is the poison** (decided Dec 4, [S06](docs/sprints/S06.md)): before the reveal, officers take out troll or off-category answers and group spellings of the same answer ("mango", "mangga", "manggo"), then tick the poison group(s). On reveal, everyone who gave the poison is eliminated, plus anyone who did not answer. Rounds repeat until the number of winners is reached (1 per game on Dec 5; with 2 to 5 left, a **sudden death** round makes the fastest answer win). A second mode, the **cam round**, keeps an officer-picked poison: players hold up a real item on their Teams camera and officers eliminate whoever shows the poison item.
 
-So the trick is to think of an answer nobody else will. Until S06 ships, the live app still uses an officer-picked poison. See [decisions](docs/decisions.md).
+So the trick is to think of an answer nobody else will. Every round has a level (Narrow: many go out; Broad: few go out). Dec 5 plan: two games, text then cam, 1 winner each, certificates as prizes. See [decisions](docs/decisions.md).
 
 ## Users and roles
 
@@ -64,9 +64,9 @@ Team mode, open mic / speech-to-text, AI camera detection, Chrome extension, sco
 
 Answered in the GC (Christian, Dec 4): the event runs **Dec 5, 7:00 to 9:00 PM**; the whole committee thinks of the round categories together; **every GC member becomes an officer**; the site loads on Android over Converge.
 
-- Round content: categories, poison answers, aliases (format in [event-day](docs/event-day.md)). The committee is still writing it; each round also needs its poison answer, not just the category.
+- Round content: done. The committee list is the **Ready-made rounds** list on the officer page (Narrow, Medium, Broad); officers can change it there with **Edit list** (Dec 5). Cam rounds still need their poison item typed when added.
 - Officer logins: done Dec 4 as placeholder accounts, see [event-day](docs/event-day.md#officer-logins)
-- Number of winners: adjustable per game (Christian, Dec 4); prizes still unknown
+- Number of winners: 1 per game, two games (Dec 5); prize: certificates
 - Privacy contact person and how long data is kept ([draft](docs/privacy-notice-draft.md))
 - MSC logo file if we show branding
-- How many winners end the game (proposed: host decides live, usually 1 to 5)
+- ~~How many winners end the game~~: decided Dec 5, 1 per game
