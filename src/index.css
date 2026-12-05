@@ -598,6 +598,14 @@ button.armed {
   margin: 0 0 4px;
 }
 
+.answer-review .group-tools {
+  margin: 6px 0;
+}
+
+.answer-review td button.small {
+  margin-left: 8px;
+}
+
 tr.flag-poison {
   background: #fff3f1;
 }

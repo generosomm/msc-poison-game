@@ -1,6 +1,7 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { formatCountdown, useServerNow } from '../lib/clock'
+import { type Group, type Merges, groupAnswers, mergeGroups, revealKeys, ungroup } from '../lib/answerGroups'
 import { useAnswers } from '../lib/live'
 import { camCheckLeft, parseRounds } from '../lib/rounds'
 import { supabase } from '../lib/supabase'
@@ -370,13 +371,23 @@ function RunningRound({
   // touches a checkbox it follows the answers live: the most common group(s),
   // or the preset poison spellings if this round has one.
   const secret = round.round_secrets
-  const groups = useMemo(() => groupAnswers(answers, secret?.poison_keys ?? []), [answers, secret])
+  const [mergeStore, setMergeStore] = useState(() => ({ roundId: round.id, merges: loadMerges(round.id) }))
+  const merges = mergeStore.roundId === round.id ? mergeStore.merges : loadMerges(round.id)
+  function saveMerges(next: Merges) {
+    try {
+      localStorage.setItem(`msc-merges:${round.id}`, JSON.stringify(next))
+    } catch {
+      // storage full or blocked: the groups still work until a reload
+    }
+    setMergeStore({ roundId: round.id, merges: next })
+  }
+  const groups = useMemo(() => groupAnswers(answers, secret?.poison_keys ?? [], merges), [answers, secret, merges])
   const outIds = useMemo(() => new Set(players.filter((p) => p.status === 'eliminated').map((p) => p.id)), [players])
   // answers from players still in (a troll taken out mid-round no longer counts)
   const aliveAnswered = answers.filter((a) => !outIds.has(a.player_id)).length
   const everyoneIn = round.mode === 'text' && !timerDone && alive > 0 && aliveAnswered >= alive
   const liveGroups = useMemo(
-    () => groups.filter((g) => !answers.filter((a) => a.normalized === g.normalized).every((a) => outIds.has(a.player_id))),
+    () => groups.filter((g) => !answers.filter((a) => g.keys.includes(a.normalized)).every((a) => outIds.has(a.player_id))),
     [groups, answers, outIds],
   )
   const autoPick = useMemo(() => {
@@ -394,12 +405,29 @@ function RunningRound({
     else next.add(key)
     setManual({ roundId: round.id, keys: next })
   }
+  // group spellings of the same answer: counts add up, one Poison tick covers them all
+  function groupRows(roots: string[]) {
+    if (roots.length < 2) return
+    saveMerges(mergeGroups(merges, roots))
+    // a hand tick on any of them carries over to the new group
+    if (manual?.roundId === round.id && roots.some((r) => manual.keys.has(r))) {
+      setManual({ roundId: round.id, keys: new Set([...manual.keys, roots[0]]) })
+    }
+  }
+  function ungroupRow(g: Group) {
+    saveMerges(ungroup(merges, g.normalized))
+    if (manual?.roundId === round.id && manual.keys.has(g.normalized)) {
+      setManual({ roundId: round.id, keys: new Set([...manual.keys, ...g.keys]) })
+    }
+  }
 
   async function closeEarly() {
     if (await run('close_round', { p_round_id: round.id })) onChange()
   }
   async function reveal() {
-    const args = round.mode === 'text' ? { p_round_id: round.id, p_poison_keys: [...picked] } : { p_round_id: round.id }
+    // every spelling in each picked group goes out, not just the group's first spelling
+    const args =
+      round.mode === 'text' ? { p_round_id: round.id, p_poison_keys: revealKeys(liveGroups, picked) } : { p_round_id: round.id }
     if (await run('reveal_round', args)) onChange()
   }
 
@@ -510,6 +538,8 @@ function RunningRound({
             picked={picked}
             pickedCount={pickedCount}
             onToggle={togglePick}
+            onGroup={groupRows}
+            onUngroup={ungroupRow}
             onChange={reloadAnswers}
           />
           <PlayerAnswers round={round} answers={answers} players={players} />
@@ -659,35 +689,13 @@ function SuddenDeathRunning({
   )
 }
 
-type Group = { normalized: string; sample: string; count: number; flag: 'poison' | 'check' | null }
-
-/** Rough English singular per word ("mangoes" -> "mango", "dogs" -> "dog") for the Check flag. */
-const singular = (text: string) =>
-  text
-    .split(' ')
-    .map((w) => (w.length > 3 ? w.replace(/(es|s)$/, '') : w))
-    .join(' ')
-
-function groupAnswers(answers: Answer[], keys: string[]): Group[] {
-  const byKey = new Map<string, Answer[]>()
-  for (const a of answers) byKey.set(a.normalized, [...(byKey.get(a.normalized) ?? []), a])
-  const groups: Group[] = []
-  for (const [normalized, list] of byKey) {
-    const raws = new Map<string, number>()
-    for (const a of list) raws.set(a.raw, (raws.get(a.raw) ?? 0) + 1)
-    const sample = [...raws.entries()].sort((x, y) => y[1] - x[1])[0][0]
-    const padded = ` ${normalized} `
-    const flag = keys.includes(normalized)
-      ? 'poison'
-      : keys.some(
-            (k) =>
-              padded.includes(` ${k} `) || ` ${k} `.includes(padded) || singular(normalized) === singular(k),
-          )
-        ? 'check'
-        : null
-    groups.push({ normalized, sample, count: list.length, flag })
+/** Spelling groups made on this officer screen, kept across a reload for the round. */
+function loadMerges(roundId: string): Merges {
+  try {
+    return JSON.parse(localStorage.getItem(`msc-merges:${roundId}`) ?? '{}') as Merges
+  } catch {
+    return {}
   }
-  return groups.sort((a, b) => b.count - a.count || a.normalized.localeCompare(b.normalized))
 }
 
 function AnswerReview({
@@ -697,6 +705,8 @@ function AnswerReview({
   picked,
   pickedCount,
   onToggle,
+  onGroup,
+  onUngroup,
   onChange,
 }: {
   round: RoundWithSecret
@@ -705,14 +715,23 @@ function AnswerReview({
   picked: Set<string>
   pickedCount: number
   onToggle: (key: string) => void
+  onGroup: (roots: string[]) => void
+  onUngroup: (g: Group) => void
   onChange: () => void
 }) {
   const { busy, error, run } = useAction()
   const liveKeys = new Set(live.map((g) => g.normalized))
   const pickedNames = live.filter((g) => picked.has(g.normalized)).map((g) => g.sample)
+  // rows ticked in the Group column (biggest first, so the group keeps the most common spelling's key)
+  const [toGroup, setToGroup] = useState<Set<string>>(new Set())
+  const selected = groups.filter((g) => toGroup.has(g.normalized) && liveKeys.has(g.normalized)).map((g) => g.normalized)
 
   async function eliminateGroup(g: Group) {
-    if ((await run('eliminate_answer_group', { p_round_id: round.id, p_normalized: g.normalized })) !== undefined) onChange()
+    // a grouped row: rule out each spelling, one after another
+    for (const key of g.keys) {
+      if ((await run('eliminate_answer_group', { p_round_id: round.id, p_normalized: key })) === undefined) break
+    }
+    onChange()
   }
 
   return (
@@ -728,10 +747,21 @@ function AnswerReview({
         )}
       </p>
       <p className="hint">
-        1. <strong>Out: troll</strong> for joke, rude or off-category answers. 2. Tick <strong>Poison</strong> on the most
-        common answer (ticked for you; a tie ticks both). Tick its other spellings too, like mango + mangga + manggo, so
-        they count as one. 3. Reveal.
+        1. <strong>Out: troll</strong> for joke, rude or off-category answers. 2. Same answer, different spelling (mango,
+        mangga, apple mango)? Tick <strong>Group</strong> on each, then <strong>Group as one answer</strong>: their counts
+        add up. Groups are on this screen only. 3. <strong>Poison</strong> is ticked for you on the most common answer (a tie
+        ticks both); change it if needed. 4. Reveal.
       </p>
+      <div className="row group-tools">
+        <button type="button" disabled={selected.length < 2} onClick={() => (onGroup(selected), setToGroup(new Set()))}>
+          Group as one answer (<span className="tabular">{selected.length}</span>)
+        </button>
+        {toGroup.size > 0 && (
+          <button type="button" onClick={() => setToGroup(new Set())}>
+            Clear
+          </button>
+        )}
+      </div>
       {error && (
         <p className="error" role="alert">
           {error}
@@ -744,6 +774,7 @@ function AnswerReview({
           <table>
             <thead>
               <tr>
+                <th scope="col">Group</th>
                 <th scope="col">Poison</th>
                 <th scope="col">Answer</th>
                 <th scope="col">Count</th>
@@ -761,6 +792,21 @@ function AnswerReview({
                     <td>
                       <input
                         type="checkbox"
+                        className="group-pick"
+                        aria-label={`Group: ${g.sample}`}
+                        checked={toGroup.has(g.normalized)}
+                        disabled={!isLive}
+                        onChange={(e) => {
+                          const next = new Set(toGroup)
+                          if (e.target.checked) next.add(g.normalized)
+                          else next.delete(g.normalized)
+                          setToGroup(next)
+                        }}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="checkbox"
                         aria-label={`Poison: ${g.sample}`}
                         checked={isPicked}
                         disabled={!isLive}
@@ -770,6 +816,11 @@ function AnswerReview({
                     <td>
                       {g.sample}
                       {g.flag === 'check' && !isPicked && <span className="status waiting">Check</span>}
+                      {g.keys.length > 1 && (
+                        <button type="button" className="small" onClick={() => onUngroup(g)}>
+                          Ungroup
+                        </button>
+                      )}
                     </td>
                     <td className="tabular">{g.count}</td>
                     <td>

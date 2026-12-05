@@ -185,10 +185,23 @@ function HostRound({ game, round, players }: { game: Game; round: Round; players
   const remaining = endsAt - now
   const timeUp = round.status !== 'open' || remaining <= 0
   const revealed = round.status === 'revealed'
-  const maxCount = Math.max(1, ...(results?.groups.map((g) => g.count) ?? [1]))
+  // spellings the officers grouped as the poison (mango + mangga) show as one bar
+  const raw = results?.groups ?? []
+  const poisonParts = raw.filter((g) => g.poison)
+  const groups =
+    poisonParts.length > 1
+      ? [
+          {
+            answer: poisonParts.map((g) => g.answer).join(' / '),
+            count: poisonParts.reduce((n, g) => n + g.count, 0),
+            poison: true,
+          },
+          ...raw.filter((g) => !g.poison),
+        ]
+      : raw
+  const maxCount = Math.max(1, ...groups.map((g) => g.count))
   // Bars for the poison and the biggest groups; every other answer as a chip,
   // so the screen adds up to everyone who played the round.
-  const groups = results?.groups ?? []
   const bars = groups.filter((g, i) => g.poison || (g.count >= 2 && i < BAR_LIMIT))
   const others = groups.filter((g) => !bars.includes(g))
   const secondsLeft = timeUp ? 0 : Math.ceil(remaining / 1000)

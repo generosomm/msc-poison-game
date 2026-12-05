@@ -60,6 +60,8 @@ Play-order round numbers (Dec 5, about 3:20 PM): `npm run test:db -- --migration
 
 Camera check window (Dec 5, about 3:35 PM): officer panel in `/dev?s=running&cam=1`: after the timer, Camera check 0:29 counting down and Reveal locked as "Reveal (after the camera check, 0:29)"; after 30 s, Reveal unlocked (still asks twice with nothing ticked). Text rounds have no check. The host screen and phone wording were checked by type-check only, not on screen.
 
+Spelling groups (Dec 5, about 4 PM): grouping logic (`src/lib/answerGroups.ts`) checked with a Node script: counts add, the most common pick uses the total, the reveal keys include every spelling, a late answer joins its group, ungroup restores the rows. Officer panel in `/dev?s=running` with fake answers served in the browser (apple 4, mango 3, mangga 2, apple mango 1): before grouping apple was ticked; after grouping mango/mangga/apple mango (6) it was ticked and Reveal sent all three keys (request caught in the browser, never sent); the group survived a reload, a late mangga joined it, Ungroup split it. Not checked: the host screen bar merge on screen, and a real game.
+
 ## Click-testing officer + player in one browser
 
 Officer and player share browser storage on the same address, so use two origins: officer at `http://localhost:5173/admin`, player at `http://[::1]:5173/`. A private window works too. Test officer login: `TEST_OFFICER_EMAIL` / `TEST_OFFICER_PASSWORD` in `.env.local` (delete the account before the event).
