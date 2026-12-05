@@ -96,6 +96,7 @@ export function RoundsPanel({
           {current?.status === 'revealed' && <RevealedRound round={current} players={players} onChange={reload} />}
           <NextRound
             drafts={drafts}
+            nextNumber={rounds.reduce((n, r) => (r.status === 'draft' ? n : Math.max(n, r.number)), 0) + 1}
             hasRounds={rounds.length > 0}
             onChange={reload}
             pace={lastRevealed ? { number: lastRevealed.number, out: lastOut, before: alive + lastOut } : null}
@@ -119,6 +120,7 @@ function poisonLabel(r: RoundWithSecret) {
 
 function NextRound({
   drafts,
+  nextNumber,
   hasRounds,
   onChange,
   pace,
@@ -126,6 +128,8 @@ function NextRound({
   target,
 }: {
   drafts: RoundWithSecret[]
+  /** the number the round gets when it starts: rounds are numbered in play order */
+  nextNumber: number
   hasRounds: boolean
   onChange: () => void
   pace: { number: number; out: number; before: number } | null
@@ -170,7 +174,7 @@ function NextRound({
       {pace && <PaceNote pace={pace} alive={alive} target={target} />}
       {drafts.length > 1 && <PlayNext drafts={drafts} pickedId={round.id} onPick={setPickedId} />}
       <p className="round-title">
-        Round {round.number} · <span className={modeClass(round)}>{modeName(round)}</span>{' '}
+        Round {nextNumber} · <span className={modeClass(round)}>{modeName(round)}</span>{' '}
         {round.level && <span className={`level level-${round.level}`}>{LEVEL_LABEL[round.level]}</span>}{' '}
         · <strong>{round.category}</strong>
       </p>
@@ -247,7 +251,7 @@ function NextRound({
           </>
         )}
         <button type="button" className="primary" disabled={busy || !timerOk} onClick={start}>
-          {busy ? 'Starting…' : sd ? `Start sudden death` : `Start round ${round.number}`}
+          {busy ? 'Starting…' : sd ? `Start sudden death` : `Start round ${nextNumber}`}
         </button>
       </div>
       <p className="hint">
@@ -294,7 +298,7 @@ function PlayNext({
               {!holds && <option value="">Pick one…</option>}
               {g.items.map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.number}. {d.mode === 'cam' || d.on_cam ? 'Cam: ' : ''}
+                  {d.mode === 'cam' || d.on_cam ? 'Cam: ' : ''}
                   {d.category}
                 </option>
               ))}

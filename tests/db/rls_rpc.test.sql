@@ -481,6 +481,14 @@ do $$ begin
 end $$;
 select public.start_round(pg_temp.id('r6'), 10);
 do $$ begin
+  -- play order: r6 was queued 5th but is the 3rd round played; r4 and r5 move down
+  assert (select number from public.rounds where id = pg_temp.id('r6')) = 3, 'started round takes the next play number';
+  assert (select array_agg(number order by number) from public.rounds where game_id = pg_temp.id('game')) = array[1, 2, 3, 4, 5],
+    'numbers stay 1..n after the move';
+  assert (select number from public.rounds where id = pg_temp.id('r4')) = 4 and (select number from public.rounds where id = pg_temp.id('r5')) = 5,
+    'queued rounds keep their order';
+end $$;
+do $$ begin
   perform pg_temp.expect_error(format('select public.set_round_level(%L, ''narrow'')', pg_temp.id('r6')), 'round_not_draft');
 end $$;
 reset role;

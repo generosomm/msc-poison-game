@@ -56,6 +56,8 @@ Typed camera rounds (Dec 5, about 3 PM): `npm run test:db -- --migration supabas
 
 Committee test on the live site (Dec 5, about 3:05 PM, game "MSC Poison Game Cam Mode", 10 phones, typed camera rounds): answers arrived from every phone that sent one. Round 14 was closed with **Close answers early** 8 s before the timer while one iPhone player had not sent an answer (out: no answer), and was revealed with nothing ticked although "salt" was typed twice (the database did what it was sent). Fix: both buttons now need a second click and say what happens (checked in `/dev?s=running`).
 
+Play-order round numbers (Dec 5, about 3:20 PM): `npm run test:db -- --migration supabase/migrations/20261205100000_play_order_numbers.sql` passed (a round queued 5th started as the 3rd round gets number 3, the queued ones move to 4 and 5, numbers stay 1..n) and the plain run fails on that check. Officer panel in `/dev?s=next`: picking queued round 7 shows "Round 3" and "Start round 3". Not tested yet with a real game.
+
 ## Click-testing officer + player in one browser
 
 Officer and player share browser storage on the same address, so use two origins: officer at `http://localhost:5173/admin`, player at `http://[::1]:5173/`. A private window works too. Test officer login: `TEST_OFFICER_EMAIL` / `TEST_OFFICER_PASSWORD` in `.env.local` (delete the account before the event).
