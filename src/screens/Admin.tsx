@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useState } from 'react'
 import { XpWindow } from '../components/XpWindow'
 import { formatCountdown, serverNow, useServerNow } from '../lib/clock'
 import { downloadRosterCsv } from '../lib/csv'
+import { isOfficerName } from '../lib/officers'
 import { useAction } from '../lib/useAction'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { useLatestGame, useRoster, useRounds } from '../lib/live'
@@ -308,7 +309,7 @@ const REASON_LABEL: Record<NonNullable<Player['eliminated_reason']>, string> = {
   sudden_death: 'sudden death',
 }
 
-function Roster({
+export function Roster({
   title,
   players,
   outReason,
@@ -324,6 +325,14 @@ function Roster({
 
   const act = (fn: string, player: Player, extra: Record<string, unknown> = {}) =>
     void run(fn, { p_player_id: player.id, ...extra })
+  const alive = players.filter((p) => p.status === 'alive')
+  const officersIn = alive.filter((p) => isOfficerName(p.full_name))
+  // officers can play but cannot win: put them all out before sudden death
+  async function officersOut() {
+    for (const p of officersIn) {
+      if ((await run('eliminate_player', { p_player_id: p.id, p_reason: 'manual' })) === undefined) return
+    }
+  }
 
   return (
     <fieldset className="group">
@@ -345,8 +354,25 @@ function Roster({
           Export CSV
         </button>
       </div>
+      <div className="row">
+        <span className="tabular">
+          Still in: {alive.length}
+          {officersIn.length > 0 && ` (${officersIn.length} MSC officer${officersIn.length === 1 ? '' : 's'})`}
+        </span>
+        {officersIn.length > 0 && (
+          <ConfirmButton
+            className="small danger"
+            disabled={busy}
+            confirmLabel={`Put out ${officersIn.map((p) => p.full_name).join(', ')}?`}
+            onConfirm={() => void officersOut()}
+          >
+            Put MSC officers out ({officersIn.length})
+          </ConfirmButton>
+        )}
+      </div>
       <p className="hint">
-        <strong>Out</strong>: eliminate (cam round or by hand). <strong>Reset device</strong>: the player changed phones
+        <strong>MSC officers</strong> (name starts with MSC) can play but cannot win: put them out before sudden
+        death. <strong>Out</strong>: eliminate (cam round or by hand). <strong>Reset device</strong>: the player changed phones
         or browsers. <strong>Remove</strong>: takes a fake or rude name off the list and the host screen.
       </p>
       {error && (
@@ -374,7 +400,10 @@ function Roster({
             <tbody>
               {shown.map((p) => (
                 <tr key={p.id}>
-                  <td>{p.full_name}</td>
+                  <td>
+                    {p.full_name}
+                    {isOfficerName(p.full_name) && <span className="status waiting">Officer</span>}
+                  </td>
                   <td>
                     {p.status === 'alive' ? (
                       <span className="status alive">Alive</span>

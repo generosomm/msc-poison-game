@@ -6,6 +6,7 @@ import { TitleBarControls } from '../components/titleBar'
 import { buildReport, type RawReport, type ReportRound } from '../lib/report'
 import type { Answer, Game, Player, Round } from '../lib/types'
 import { ReportView } from '../screens/AdminHistory'
+import { Roster } from '../screens/Admin'
 import { RoundsPanel } from '../screens/AdminRounds'
 import { XpWindow } from '../components/XpWindow'
 import type { RoundWithSecret } from '../lib/types'
@@ -95,9 +96,11 @@ export function Gallery() {
   const long = q.get('long') === '1'
   if (s === 'next' || s === 'running') {
     // officer Next round panel mid-game: round 2 revealed (3 of 60 out), four rounds queued
+    // &msc=1: 7 still in, 3 of them MSC officers (officers cannot win)
+    const msc = q.get('msc') === '1'
     const ps: Player[] = Array.from({ length: 60 }, (_, i) => ({
-      id: `p${i}`, game_id: 'g', auth_uid: null, rejoin_allowed: false, full_name: `Player ${i + 1}`,
-      status: i < 3 ? 'eliminated' : 'alive', eliminated_reason: i < 3 ? 'poison' : null,
+      id: `p${i}`, game_id: 'g', auth_uid: null, rejoin_allowed: false, full_name: msc && i >= 57 ? `MSC Officer ${i - 56}` : `Player ${i + 1}`,
+      status: i < 3 || (msc && i < 53) ? 'eliminated' : 'alive', eliminated_reason: i < 3 ? 'poison' : null,
       eliminated_round_id: i < 3 ? 'r2' : null, eliminated_at: null, joined_at: new Date(NOW).toISOString(),
     }))
     const mk = (n: number, status: Round['status'], category: string, mode: Round['mode'] = 'text', level: Round['level'] = null): RoundWithSecret => ({
@@ -113,6 +116,7 @@ export function Gallery() {
     return (
       <XpWindow title="Officer Control Panel" wide>
         <RoundsPanel game={g} players={ps} rounds={rs} reload={() => {}} />
+        {msc && <Roster title="Dev" players={ps} outReason="manual" />}
       </XpWindow>
     )
   }

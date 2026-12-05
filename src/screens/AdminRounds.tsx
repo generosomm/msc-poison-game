@@ -3,6 +3,7 @@ import { ConfirmButton } from '../components/ConfirmButton'
 import { formatCountdown, useServerNow } from '../lib/clock'
 import { type Group, type Merges, groupAnswers, mergeGroups, revealKeys, ungroup } from '../lib/answerGroups'
 import { useAnswers } from '../lib/live'
+import { isOfficerName } from '../lib/officers'
 import { camCheckLeft, parseRounds } from '../lib/rounds'
 import { supabase } from '../lib/supabase'
 import type { Answer, Game, Level, Player, Round, RoundWithSecret } from '../lib/types'
@@ -102,6 +103,7 @@ export function RoundsPanel({
             onChange={reload}
             pace={lastRevealed ? { number: lastRevealed.number, out: lastOut, before: alive + lastOut } : null}
             alive={alive}
+            officersIn={players.filter((p) => p.status === 'alive' && isOfficerName(p.full_name)).length}
             target={target}
           />
         </>
@@ -126,6 +128,7 @@ function NextRound({
   onChange,
   pace,
   alive,
+  officersIn,
   target,
 }: {
   drafts: RoundWithSecret[]
@@ -135,6 +138,8 @@ function NextRound({
   onChange: () => void
   pace: { number: number; out: number; before: number } | null
   alive: number
+  /** MSC officers still in: they can play but cannot win */
+  officersIn: number
   target: number | null
 }) {
   const { busy, error, run } = useAction()
@@ -214,6 +219,13 @@ function NextRound({
             </p>
           )}
         </div>
+      )}
+      {officersIn > 0 && alive - officersIn <= SUDDEN_DEATH_MAX && (
+        <p className="error" role="alert">
+          {alive - officersIn} {alive - officersIn === 1 ? 'member is' : 'members are'} left, plus {officersIn} MSC{' '}
+          {officersIn === 1 ? 'officer' : 'officers'}. Officers cannot win: press <strong>Put MSC officers out</strong>{' '}
+          in the Players list before sudden death.
+        </p>
       )}
       <div className="row">
         <label htmlFor="round-seconds">Timer</label>

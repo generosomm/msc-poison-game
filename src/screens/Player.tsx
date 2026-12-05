@@ -6,6 +6,7 @@ import { TitleBarControls } from '../components/titleBar'
 import { XpWindow } from '../components/XpWindow'
 import { PrivacyNotice } from '../content/PrivacyNotice'
 import { formatCountdown, serverNow, useServerNow } from '../lib/clock'
+import { joinName } from '../lib/officers'
 import { camCheckLeft } from '../lib/rounds'
 import { friendlyError } from '../lib/errors'
 import { useCurrentRound, useGameStats, useLatestGame, useOwnAnswer, useOwnPlayer } from '../lib/live'
@@ -114,6 +115,7 @@ export function JoinForm({
   const { open, remainingMs } = useLobbyState(game)
   const [name, setName] = useState('')
   const [consent, setConsent] = useState(false)
+  const [officer, setOfficer] = useState(false)
   const [sounds, setSounds] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -134,7 +136,7 @@ export function JoinForm({
         return
       }
     }
-    const join = () => supabase.rpc('join_game', { p_full_name: name, p_consent: consent })
+    const join = () => supabase.rpc('join_game', { p_full_name: joinName(name, officer), p_consent: consent })
     let { data, error: joinError } = await join()
     let loginError: { message?: string } | null = null
     if (joinError?.code === '23503') {
@@ -181,10 +183,17 @@ export function JoinForm({
           autoCapitalize="words"
           required
           minLength={2}
-          maxLength={60}
+          maxLength={officer ? 56 : 60}
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
+        <label className="check">
+          <input type="checkbox" checked={officer} onChange={(e) => setOfficer(e.target.checked)} />
+          <span>
+            I&apos;m an <strong>MSC officer</strong> (I can play, but I can&apos;t win). Your name shows as &ldquo;
+            {joinName(name.trim() || 'your name', true)}&rdquo;.
+          </span>
+        </label>
         <PrivacyNotice />
         <label className="check">
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
