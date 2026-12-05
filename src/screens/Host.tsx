@@ -7,7 +7,7 @@ import { camCheckLeft } from '../lib/rounds'
 import { Icon } from '../components/Icon'
 import { setMusic, setSoundEffects, sfx, useLobbyMusic, useSoundPrefs } from '../lib/sound'
 import { useCurrentRound, useLatestGame, useRoster, useRoundResults } from '../lib/live'
-import type { Answer, Game, Player, Round } from '../lib/types'
+import type { Answer, Game, Player, Round, RoundResults } from '../lib/types'
 import { supabase } from '../lib/supabase'
 import { useOfficer, useSession } from '../lib/session'
 
@@ -100,7 +100,6 @@ function HostStage() {
   const { players, reload: reloadRoster } = useRoster(game?.id ?? null)
   const round = useCurrentRound(active?.phase === 'playing' ? active : null)
   const now = useServerNow()
-  const qr = useQrDataUrl(joinUrl)
   useLobbyMusic(active?.phase === 'lobby', false) // the shared window may be covered; keep playing
 
   if (loading) {
@@ -133,6 +132,12 @@ function HostStage() {
     )
   }
 
+  return <HostLobby game={active} players={players} now={now} />
+}
+
+/** Lobby on the shared screen: QR code, join address, countdown and the names of everyone who joined. */
+export function HostLobby({ game: active, players, now }: { game: Game; players: Player[]; now: number }) {
+  const qr = useQrDataUrl(joinUrl)
   const deadline = active.join_deadline ? Date.parse(active.join_deadline) : null
   const joinable = active.phase === 'lobby' && active.lobby_open && (deadline === null || now < deadline)
 
@@ -174,9 +179,21 @@ const BAR_LIMIT = 6
 // more answer groups than this: smaller headings so 100 players fit a 1280x800 share
 const COMPACT_AFTER = 12
 
-export function HostRound({ game, round, players }: { game: Game; round: Round; players: Player[] }) {
+export function HostRound({
+  game,
+  round,
+  players,
+  previewResults,
+}: {
+  game: Game
+  round: Round
+  players: Player[]
+  /** dev gallery only: sample answer groups instead of the live results */
+  previewResults?: RoundResults
+}) {
   const now = useServerNow(250)
-  const results = useRoundResults(round, game.updated_at)
+  const liveResults = useRoundResults(round, game.updated_at)
+  const results = previewResults ?? liveResults
   const alive = players.filter((p) => p.status === 'alive').length
   // answers from players taken out this round (Out: troll) still count in results.answered;
   // subtracting everyone out this round never overstates how many players still in have answered

@@ -710,6 +710,12 @@ tr.current {
   align-items: flex-start;
 }
 
+.error-dialog > :not(.error-icon),
+.result-safe > :not(.safe-icon) {
+  min-width: 0; /* long names and unbroken poison words wrap instead of widening the window */
+  overflow-wrap: anywhere;
+}
+
 .error-dialog p:first-child,
 .result-safe p:first-child {
   margin-top: 0;
@@ -2215,6 +2221,10 @@ textarea {
   z-index: 1; /* above the bubbles */
 }
 
+.window-stack {
+  min-width: 0; /* never wider than the screen, whatever is inside */
+}
+
 /* a bigger Teams Party logo (it was 180 px on phones) */
 .window-logo {
   width: clamp(230px, 64%, 360px);
@@ -2413,5 +2423,82 @@ textarea:focus-visible {
       opacity: 0;
       transform: translate3d(36px, -115vh, 0);
     }
+  }
+}
+
+/* host screen on a short share (1280x720 and similar): everything fits above the taskbar.
+   1920x1080 shares keep the big sizes above. */
+@media (max-height: 820px) {
+  .desktop-host {
+    padding-top: 8px;
+    padding-bottom: 46px; /* just clears the 44 px taskbar */
+  }
+  .desktop-host .window-stack-wide .window-logo {
+    width: clamp(200px, 22%, 300px);
+    margin-bottom: 6px;
+  }
+  .desktop-host .title-bar {
+    min-height: 40px;
+  }
+  .desktop-host .window-body {
+    padding: 12px 18px;
+  }
+  .desktop-host .host-lobby {
+    gap: 12px;
+  }
+  .desktop-host .qr {
+    width: 180px;
+    height: 180px;
+  }
+  .desktop-host .host-label {
+    font-size: 1.25rem;
+  }
+  .desktop-host .host-count {
+    font-size: 1.5rem;
+  }
+  .desktop-host .name-chips {
+    max-height: 26vh;
+  }
+  .desktop-host .name-chips li {
+    font-size: 1rem;
+  }
+  .desktop-host .host-round {
+    gap: 6px;
+    padding: 4px 0 8px;
+  }
+  .desktop-host .host-category {
+    font-size: min(clamp(2.5rem, 7vw, 5.5rem), 8vh);
+  }
+  .desktop-host .host-timer {
+    margin: 4px 0;
+    font-size: min(clamp(4rem, 14vw, 10rem), 18vh);
+  }
+  .desktop-host .host-poison {
+    font-size: min(clamp(3rem, 9vw, 7rem), 9vh);
+  }
+  .desktop-host .host-final {
+    font-size: min(clamp(1.75rem, 4vw, 3rem), 4.5vh);
+  }
+  .desktop-host .answer-bars {
+    margin-top: 4px;
+    gap: 3px;
+  }
+  .desktop-host .answer-bars li {
+    font-size: 1.0625rem;
+  }
+  .desktop-host .bar {
+    height: 16px;
+  }
+  .desktop-host .answer-chips {
+    margin-top: 6px;
+    gap: 4px;
+  }
+  .desktop-host .answer-chips li {
+    padding: 1px 8px;
+    font-size: 0.9375rem;
+  }
+  .desktop-host .answer-tally {
+    margin-top: 4px;
+    font-size: 1rem;
   }
 }

@@ -1,7 +1,8 @@
 // Development only (never in the live build): every player screen with sample
 // data, so layouts can be checked on any screen size without joining a real game.
 // Open /dev?s=round, add &long=1 for worst-case names and answers.
-// /dev?s=host: the shared host screen mid-round (1280x720 check), /dev?s=hostwin: its winners screen. /dev?s=report: a 100-player game report. /dev?s=camtyped: a typed camera round. /dev?s=running: officer panel mid-round (&cam=1: typed camera round with its 30 s check).
+// /dev?s=host: the shared host screen mid-round (1280x720 check); s=hostlobby (60 names), s=hostreveal (12 answer groups,
+// &long=1: 20 groups, compact), s=hostwin: winners. /dev?s=report: a 100-player game report. /dev?s=camtyped: a typed camera round. /dev?s=running: officer panel mid-round (&cam=1: typed camera round with its 30 s check).
 import { useLayoutEffect } from 'react'
 import { SoundButton } from '../components/SoundButton'
 import { TitleBarControls } from '../components/titleBar'
@@ -10,7 +11,7 @@ import type { Answer, Game, Player, Round } from '../lib/types'
 import { ReportView } from '../screens/AdminHistory'
 import { Roster } from '../screens/Admin'
 import { RoundsPanel } from '../screens/AdminRounds'
-import { HostRound, HostTaskbar, HostWinners } from '../screens/Host'
+import { HostLobby, HostRound, HostTaskbar, HostWinners } from '../screens/Host'
 import { XpWindow } from '../components/XpWindow'
 import type { RoundWithSecret } from '../lib/types'
 import { Eliminated, GameOver, Joined, JoinForm, RoundScreen } from '../screens/Player'
@@ -101,26 +102,7 @@ export function Gallery() {
   useLayoutEffect(() => {
     document.querySelector('main')?.classList.toggle('desktop-host', s.startsWith('host'))
   }, [s])
-  if (s === 'host' || s === 'hostwin') {
-    // shared screen: round 4 open with 47 s left, 38 of 60 still in (hostwin: 5 winners)
-    const ps: Player[] = Array.from({ length: 60 }, (_, i) => ({
-      id: `p${i}`, game_id: 'g', auth_uid: null, rejoin_allowed: false, full_name: `Player ${i + 1} Dela Cruz`,
-      status: i < (s === 'hostwin' ? 55 : 22) ? 'eliminated' : 'alive', eliminated_reason: null,
-      eliminated_round_id: null, eliminated_at: null, joined_at: new Date(NOW).toISOString(),
-    }))
-    const g: Game = { id: 'g', title: 'MSC Poison Game', phase: s === 'hostwin' ? 'ended' : 'playing', lobby_open: false, join_deadline: null, current_round_id: FAKE, target_winners: 5, created_at: new Date(NOW).toISOString(), updated_at: new Date(NOW).toISOString() }
-    const r: Round = {
-      id: FAKE, game_id: 'g', number: 4, mode: 'text', level: null, sudden_death: false, on_cam: false,
-      category: long ? 'Something you would bring to a beach outing with your blockmates' : 'A fruit', status: 'open',
-      started_at: new Date(NOW - 13_000).toISOString(), ends_at: new Date(NOW + 47_000).toISOString(), revealed_answer: null,
-    }
-    return (
-      <>
-        {s === 'hostwin' ? <HostWinners game={g} players={ps} /> : <HostRound game={g} round={r} players={ps} />}
-        <HostTaskbar />
-      </>
-    )
-  }
+  if (s.startsWith('host')) return <HostPreview s={s} long={long} />
   if (s === 'next' || s === 'running') {
     // officer Next round panel mid-game: round 2 revealed (3 of 60 out), four rounds queued
     // &msc=1: 7 still in, 3 of them MSC officers (officers cannot win)
@@ -205,4 +187,42 @@ export function Gallery() {
       <RoundScreen game={game} player={player} round={round} alive={42} />
     )
   return <TitleBarControls.Provider value={<SoundButton />}>{screen}</TitleBarControls.Provider>
+}
+
+/** The shared host screen with sample data. */
+function HostPreview({ s, long }: { s: string; long: boolean }) {
+  const total = s === 'hostlobby' ? 60 : 100
+  const ps: Player[] = Array.from({ length: total }, (_, i) => ({
+    id: `p${i}`, game_id: 'g', auth_uid: null, rejoin_allowed: false,
+    full_name: long && i % 9 === 0 ? `Maria Clarissa Bernadette de los Santos-Villanueva ${i}` : `Player ${i + 1} Dela Cruz`,
+    status: s === 'hostlobby' ? 'alive' : i < (s === 'hostwin' ? 95 : s === 'hostreveal' ? 40 : 62) ? 'eliminated' : 'alive',
+    eliminated_reason: null, eliminated_round_id: null, eliminated_at: null, joined_at: new Date(NOW).toISOString(),
+  }))
+  const g: Game = {
+    id: 'g', title: 'MSC Poison Game', phase: s === 'hostwin' ? 'ended' : s === 'hostlobby' ? 'lobby' : 'playing', lobby_open: true,
+    join_deadline: new Date(NOW + 9 * 60_000).toISOString(), current_round_id: FAKE, target_winners: 5,
+    created_at: new Date(NOW).toISOString(), updated_at: new Date(NOW).toISOString(),
+  }
+  const revealed = s === 'hostreveal'
+  const r: Round = {
+    id: FAKE, game_id: 'g', number: 4, mode: 'text', level: null, sudden_death: false, on_cam: false,
+    category: long ? 'Something you would bring to a beach outing with your blockmates' : 'A fruit', status: revealed ? 'revealed' : 'open',
+    started_at: new Date(NOW - 13_000).toISOString(), ends_at: new Date(NOW + 47_000).toISOString(), revealed_answer: revealed ? 'mango' : null,
+  }
+  const fruits = ['mango', 'banana', 'apple', 'durian', 'lanzones', 'rambutan', 'guava', 'atis', 'chico', 'santol', 'kiwi', 'papaya',
+    'pineapple', 'calamansi', 'jackfruit', 'watermelon', 'grapes', 'strawberry', 'avocado', 'Polytechnicuniversityofthephilippines']
+  const groups = fruits.slice(0, long ? 20 : 12).map((answer, i) => ({ answer, count: i === 0 ? 22 : Math.max(1, 14 - i * 2), poison: i === 0 }))
+  const results = { status: r.status, answered: 92, eliminated: 22, no_answer: 3, ruled_out: 1, groups }
+  return (
+    <>
+      {s === 'hostwin' ? (
+        <HostWinners game={g} players={ps} />
+      ) : s === 'hostlobby' ? (
+        <HostLobby game={g} players={ps} now={NOW} />
+      ) : (
+        <HostRound game={g} round={r} players={ps} previewResults={revealed ? results : undefined} />
+      )}
+      <HostTaskbar />
+    </>
+  )
 }
