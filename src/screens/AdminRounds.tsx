@@ -2,7 +2,7 @@ import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } fro
 import { ConfirmButton } from '../components/ConfirmButton'
 import { formatCountdown, useServerNow } from '../lib/clock'
 import { useAnswers } from '../lib/live'
-import { parseRounds } from '../lib/rounds'
+import { camCheckLeft, parseRounds } from '../lib/rounds'
 import { supabase } from '../lib/supabase'
 import type { Answer, Game, Level, Player, Round, RoundWithSecret } from '../lib/types'
 import { useAction } from '../lib/useAction'
@@ -360,7 +360,10 @@ function RunningRound({
   const endsAt = round.ends_at ? Date.parse(round.ends_at) : now
   const remaining = endsAt - now
   const timerDone = round.status === 'closed' || remaining <= 0
-  const canReveal = round.status === 'closed' || now >= endsAt + GRACE_MS
+  // typed camera rounds: a 30 s check window after answers close, then Reveal unlocks
+  const checkLeft = camCheckLeft(round, now)
+  const checking = timerDone && checkLeft > 0
+  const canReveal = (round.status === 'closed' || now >= endsAt + GRACE_MS) && checkLeft === 0
   const alive = players.filter((p) => p.status === 'alive').length
 
   // Crowd poison (S06): the groups that count as the poison. Until an officer
@@ -422,6 +425,12 @@ function RunningRound({
             {timerDone ? "Time's up" : formatCountdown(remaining)}
           </dd>
         </div>
+        {checking && (
+          <div>
+            <dt>Camera check</dt>
+            <dd className="tabular big-timer">{formatCountdown(checkLeft)}</dd>
+          </div>
+        )}
         {round.mode === 'text' && (
           <div>
             <dt>Answered</dt>
@@ -468,7 +477,13 @@ function RunningRound({
           ))}
         {busy || !canReveal || round.mode !== 'text' || picked.size > 0 ? (
           <button type="button" className="primary" disabled={busy || !canReveal} onClick={reveal}>
-            {busy ? 'Revealing…' : !canReveal ? 'Reveal (after the timer)' : 'Reveal the poison'}
+            {busy
+              ? 'Revealing…'
+              : checking
+                ? `Reveal (after the camera check, ${formatCountdown(checkLeft)})`
+                : !canReveal
+                  ? 'Reveal (after the timer)'
+                  : 'Reveal the poison'}
           </button>
         ) : (
           // nothing ticked: confirm, so a stray click cannot skip the poison

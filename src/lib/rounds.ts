@@ -1,4 +1,17 @@
-import type { Level } from './types'
+import type { Level, Round } from './types'
+
+/**
+ * Typed camera rounds get a check window after answers close (Christian, Dec 5):
+ * camera officers check every camera and the Host picks the poison, and every
+ * screen shows the same countdown. Reveal unlocks when it reaches zero.
+ */
+export const CAM_CHECK_MS = 30_000
+
+/** Milliseconds left in the camera check window, counted from ends_at (0 = none or over). */
+export function camCheckLeft(r: Pick<Round, 'on_cam' | 'sudden_death' | 'status' | 'ends_at'>, now: number) {
+  if (!r.on_cam || r.sudden_death || r.status === 'revealed' || !r.ends_at) return 0
+  return Math.max(0, Date.parse(r.ends_at) + CAM_CHECK_MS - now)
+}
 
 /** One round from the officer's pasted list. */
 export type RoundDraft = { mode: 'text' | 'cam'; category: string; poison: string; aliases: string[]; level: Level | null }

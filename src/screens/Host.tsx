@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Confetti } from '../components/Confetti'
 import { XpWindow } from '../components/XpWindow'
 import { formatCountdown, useServerNow } from '../lib/clock'
+import { camCheckLeft } from '../lib/rounds'
 import { Icon } from '../components/Icon'
 import { setMusic, setSoundEffects, sfx, useLobbyMusic, useSoundPrefs } from '../lib/sound'
 import { useCurrentRound, useLatestGame, useRoster, useRoundResults } from '../lib/live'
@@ -192,6 +193,8 @@ function HostRound({ game, round, players }: { game: Game; round: Round; players
   const others = groups.filter((g) => !bars.includes(g))
   const secondsLeft = timeUp ? 0 : Math.ceil(remaining / 1000)
   useRoundSounds(round, secondsLeft)
+  // typed camera rounds: officers check cameras and pick the poison, same countdown as their screen
+  const checkLeft = timeUp ? camCheckLeft(round, now) : 0
 
   return (
     <XpWindow title={`${game.title}: Round ${round.number}`} wide>
@@ -256,8 +259,11 @@ function HostRound({ game, round, players }: { game: Game; round: Round; players
         ) : (
           <>
             <p className={`host-timer tabular${!timeUp && remaining < 5000 ? ' urgent' : ''}`} key={secondsLeft <= 5 ? secondsLeft : 't'}>
-              {timeUp ? "Time's up!" : formatCountdown(remaining)}
+              {checkLeft > 0 ? formatCountdown(checkLeft) : timeUp ? "Time's up!" : formatCountdown(remaining)}
             </p>
+            {checkLeft > 0 && (
+              <p className="host-label">Officers are checking the cameras and picking the poison. Keep your item up!</p>
+            )}
             <p className="host-count">
               {round.mode === 'text' && results ? (
                 !timeUp && alive > 0 && results.answered - outThisRound >= alive ? (

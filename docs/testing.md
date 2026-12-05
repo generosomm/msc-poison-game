@@ -58,6 +58,8 @@ Committee test on the live site (Dec 5, about 3:05 PM, game "MSC Poison Game Cam
 
 Play-order round numbers (Dec 5, about 3:20 PM): `npm run test:db -- --migration supabase/migrations/20261205100000_play_order_numbers.sql` passed (a round queued 5th started as the 3rd round gets number 3, the queued ones move to 4 and 5, numbers stay 1..n) and the plain run fails on that check. Officer panel in `/dev?s=next`: picking queued round 7 shows "Round 3" and "Start round 3". Not tested yet with a real game.
 
+Camera check window (Dec 5, about 3:35 PM): officer panel in `/dev?s=running&cam=1`: after the timer, Camera check 0:29 counting down and Reveal locked as "Reveal (after the camera check, 0:29)"; after 30 s, Reveal unlocked (still asks twice with nothing ticked). Text rounds have no check. The host screen and phone wording were checked by type-check only, not on screen.
+
 ## Click-testing officer + player in one browser
 
 Officer and player share browser storage on the same address, so use two origins: officer at `http://localhost:5173/admin`, player at `http://[::1]:5173/`. A private window works too. Test officer login: `TEST_OFFICER_EMAIL` / `TEST_OFFICER_PASSWORD` in `.env.local` (delete the account before the event).

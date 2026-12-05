@@ -6,6 +6,7 @@ import { TitleBarControls } from '../components/titleBar'
 import { XpWindow } from '../components/XpWindow'
 import { PrivacyNotice } from '../content/PrivacyNotice'
 import { formatCountdown, serverNow, useServerNow } from '../lib/clock'
+import { camCheckLeft } from '../lib/rounds'
 import { friendlyError } from '../lib/errors'
 import { useCurrentRound, useGameStats, useLatestGame, useOwnAnswer, useOwnPlayer } from '../lib/live'
 import { useSession } from '../lib/session'
@@ -555,7 +556,9 @@ export function RoundScreen({
           {round.sudden_death
             ? 'The fastest answer wins. Watch the host screen…'
             : camTyped
-              ? 'Keep it up on your camera until the reveal.'
+              ? timeUp && camCheckLeft(round, now) > 0
+                ? `Keep it up: officers are checking the cameras (${formatCountdown(camCheckLeft(round, now))}).`
+                : 'Keep it up on your camera until the reveal.'
               : timeUp
                 ? 'Waiting for the reveal…'
                 : 'Wait for the timer.'}

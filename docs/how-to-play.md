@@ -57,7 +57,7 @@ If something goes wrong (lag, a troll answer), the officers can **Undo** and pla
 **Each round:**
 
 1. Read the category on the Teams screen or your phone, get an item, hold it up on your Teams camera, and type what it is before the timer ends. You cannot change it after sending.
-2. Keep holding it up. Before the reveal, the camera officers check that each camera matches what that player typed.
+2. Keep holding it up. When the timer ends, a **30-second camera check** starts (shown on the Teams screen and your phone): the camera officers check that each camera matches what that player typed, and the host picks the poison.
 3. The host reveals the poison. Your phone says whether you **survived** or are **out**.
 
 **You are out if:**

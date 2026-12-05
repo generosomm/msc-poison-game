@@ -1,6 +1,6 @@
 // Development only (never in the live build): every player screen with sample
 // data, so layouts can be checked on any screen size without joining a real game.
-// Open /dev?s=round, add &long=1 for worst-case names and answers. /dev?s=report: a 100-player game report. /dev?s=camtyped: a typed camera round. /dev?s=running: officer panel mid-round.
+// Open /dev?s=round, add &long=1 for worst-case names and answers. /dev?s=report: a 100-player game report. /dev?s=camtyped: a typed camera round. /dev?s=running: officer panel mid-round (&cam=1: typed camera round with its 30 s check).
 import { SoundButton } from '../components/SoundButton'
 import { TitleBarControls } from '../components/titleBar'
 import { buildReport, type RawReport, type ReportRound } from '../lib/report'
@@ -105,7 +105,7 @@ export function Gallery() {
       revealed_answer: status === 'revealed' ? 'mango' : null, round_secrets: mode === 'cam' ? { poison: 'Guitar', poison_keys: ['guitar'] } : null,
     })
     // running: round 2 open for 8 s more, nobody answered yet (close-early and no-poison confirms)
-    const r2 = s === 'running' ? { ...mk(2, 'open', 'A drink'), started_at: new Date(NOW - 60_000).toISOString(), ends_at: new Date(NOW + 8_000).toISOString() } : mk(2, 'revealed', 'A drink')
+    const r2 = s === 'running' ? { ...mk(2, 'open', 'A drink'), on_cam: q.get('cam') === '1', started_at: new Date(NOW - 60_000).toISOString(), ends_at: new Date(NOW + 8_000).toISOString() } : mk(2, 'revealed', 'A drink')
     const rs = [mk(1, 'revealed', 'A TV show'), r2, mk(3, 'draft', 'A campus building', 'text', 'medium'),
       mk(4, 'draft', 'A number from 1 to 5', 'text', 'narrow'), mk(5, 'draft', 'Musical instrument', 'cam'), mk(6, 'draft', 'A primary color', 'text', 'narrow'),
       mk(7, 'draft', 'A movie', 'text', 'broad'), mk(8, 'draft', 'Something you would see at a beach outing with your blockmates', 'text', 'broad')]
