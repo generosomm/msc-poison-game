@@ -17,7 +17,15 @@ export function XpWindow({
   const className = ['window', tone === 'error' && 'window-error', wide && 'window-wide'].filter(Boolean).join(' ')
   return (
     <div className={['window-stack', wide && 'window-stack-wide'].filter(Boolean).join(' ')}>
-      <img className="window-logo" src="/logo.svg" alt="MS Teams Party 26" width={673} height={145} />
+      <img
+        className="window-logo"
+        src="/logo-420.webp"
+        srcSet="/logo-420.webp 420w, /logo-840.webp 840w"
+        sizes="(min-width: 1000px) 440px, 230px"
+        alt="MS Teams Party 26"
+        width={840}
+        height={180}
+      />
       <section className={className} aria-labelledby={titleId}>
         <header className="title-bar">
           <h1 id={titleId}>{title}</h1>

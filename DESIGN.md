@@ -15,8 +15,8 @@ The whole app is a desktop from 2002. Every screen is an XP-style window: blue r
 
 | Token | Value | Use |
 | --- | --- | --- |
-| title-bar | gradient #0A246A to #3A6EA5 style Luna blue | window headers |
-| window-body | #ECE9D8 | panels |
+| title-bar | gradient XP blue #0A52C8 into the Teams Party logo's indigo #5458C4 | window headers |
+| window-body | #F4F1E5 | panels |
 | start-green | #3C8D2F family | primary action (Join, Submit) |
 | error-red | #C42B1C family | eliminated states |
 | desktop | CSS sky-blue gradient with soft green hill shape | page background |
@@ -33,6 +33,15 @@ Contrast must be measured once built; the XP palette is not assumed to pass.
 ## Sound (added Dec 4)
 
 All sound is synthesized with Web Audio in `src/lib/sound.ts`: no audio files. Effects are short and quiet (join chime, lock-in click, round start, last-5-second tick, survive lift, falling "error" when out, win fanfare, host reveal chord). Players opt in on the join form ("Play game sounds", ticked by default) and can mute any time with the speaker button in every window's title bar. Lobby music is an original four-chord loop, opt-in on phones and on the host taskbar, lobby only, paused while a phone page is hidden. Icons are drawn SVG (`src/components/Icon.tsx`), never text symbols.
+
+## Party Pop redesign (Dec 5, after the event)
+
+Keeps the XP windows, the green-hills photo and the MS Teams Party 26 logo, made rounder and livelier:
+16 px window corners, pill buttons, rounded fields with an indigo focus ring, a bigger logo (WebP, 14 to 29 KB).
+Motion: windows pop up with a slight 3D tilt, the logo flips down then floats, green and indigo bubbles rise
+behind the windows, and a glint crosses the main button. Rules for any new motion: transform and opacity only, no
+blur or backdrop-filter (cheap Android phones), no lasting transform/filter/perspective on `.desktop`,
+`.window-stack` or `.window` (it would pin the winner confetti), and everything off for reduced motion.
 
 ## Rules
 

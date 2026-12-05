@@ -1,8 +1,10 @@
 /* Windows XP-inspired base. Tokens follow DESIGN.md; full polish lands in S05. */
 :root {
-  --title-bar: linear-gradient(180deg, #1c66d0 0%, #0a52c8 45%, #0841a8 100%);
-  --frame: #0841a8;
-  --window-body: #ece9d8;
+  /* Party Pop (Dec 5 redesign): XP blue running into the Teams Party logo's indigo */
+  --title-bar: linear-gradient(100deg, #0a52c8 0%, #3a56d0 55%, #5458c4 100%);
+  --frame: #3a4fb5;
+  --window-body: #f4f1e5;
+  --indigo: #5458c4;
   --text: #1a1a1a;
   --muted: #4a4a3f;
   --start-green-top: #2e7d22;
@@ -48,6 +50,17 @@ body {
   .desktop {
     background-image:
       url('/bg-hills-960.webp'),
+      radial-gradient(120% 60% at 30% 100%, #5fae3e 0 45%, transparent 46%),
+      radial-gradient(140% 55% at 85% 105%, #4e9a33 0 45%, transparent 46%),
+      linear-gradient(180deg, #3f86e0 0%, #8cbcf2 55%, #b9d7f7 70%);
+  }
+}
+
+/* phones held upright: a tall crop of the same photo (540x960, about 60 KB), sharper and lighter */
+@media (max-width: 960px) and (orientation: portrait) {
+  .desktop {
+    background-image:
+      url('/bg-hills-portrait.webp'),
       radial-gradient(120% 60% at 30% 100%, #5fae3e 0 45%, transparent 46%),
       radial-gradient(140% 55% at 85% 105%, #4e9a33 0 45%, transparent 46%),
       linear-gradient(180deg, #3f86e0 0%, #8cbcf2 55%, #b9d7f7 70%);
@@ -695,6 +708,12 @@ tr.current {
   display: flex;
   gap: 14px;
   align-items: flex-start;
+}
+
+.error-dialog > :not(.error-icon),
+.result-safe > :not(.safe-icon) {
+  min-width: 0; /* long names and unbroken poison words wrap instead of widening the window */
+  overflow-wrap: anywhere;
 }
 
 .error-dialog p:first-child,
@@ -2189,25 +2208,188 @@ textarea {
   background: #e5f4e4;
 }
 
-/* ---------- Dec 5: light motion (transform and opacity only, so phones stay smooth) ---------- */
-@media (prefers-reduced-motion: no-preference) {
-  /* windows rise in when they open; fill mode backwards, so no transform stays behind afterwards
-     (a lasting transform would break position: fixed inside, like the confetti) */
-  .window-stack {
-    animation: window-rise 420ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+/* ---------- Party Pop redesign (Dec 5): rounder windows, pill buttons, bubbles, 3D pop-in ----------
+   Animate transform and opacity only, no blur or backdrop-filter (cheap Android phones), nothing lasting on
+   .desktop/.window-stack/.window that would pin the winner confetti, and all motion off for reduced motion. */
+
+.desktop {
+  overflow-x: clip; /* tilted or rising pieces never cause sideways scrolling */
+}
+
+.window-stack {
+  position: relative;
+  z-index: 1; /* above the bubbles */
+}
+
+.window-stack {
+  min-width: 0; /* never wider than the screen, whatever is inside */
+}
+
+/* a bigger Teams Party logo (it was 180 px on phones) */
+.window-logo {
+  width: clamp(230px, 64%, 360px);
+  margin-bottom: 12px;
+}
+
+.window-stack-wide .window-logo {
+  width: clamp(260px, 34%, 440px);
+}
+
+.window {
+  border-radius: 16px 16px 12px 12px;
+  box-shadow: 0 26px 52px -14px rgb(30 25 110 / 0.55);
+}
+
+.title-bar {
+  min-height: 48px;
+  padding-inline: 14px 8px;
+  border-radius: 13px 13px 0 0;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35);
+}
+
+.title-bar h1 {
+  font-size: 1.125rem;
+  letter-spacing: 0.01em;
+}
+
+.window-body {
+  border-radius: 0 0 10px 10px;
+  padding: 20px 18px 18px;
+}
+
+button {
+  border-radius: 999px;
+  padding-inline: 22px;
+  transition: transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.title-bar button,
+.tray-button {
+  border-radius: 6px;
+  padding-inline: 10px;
+}
+
+button.primary {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, #3c9a2a 0%, #2e7d22 50%, #1f5f16 100%);
+  box-shadow: 0 4px 12px -2px rgb(31 95 22 / 0.55);
+}
+
+@media (hover: hover) {
+  button:hover:not(:disabled) {
+    transform: scale(1.04);
   }
-  /* no rise on the winner screen: a transform during the rise would pin the confetti to the window */
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+/* softer, rounder fields and cards */
+input,
+select,
+textarea {
+  border: 2px solid #c4c0dc;
+  border-radius: 10px;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  border-color: var(--indigo);
+  outline: 3px solid rgb(84 88 196 / 0.35);
+  outline-offset: 0;
+}
+
+.check input {
+  border-radius: 4px;
+}
+
+.notice,
+.notice-closed,
+.notice summary {
+  border-radius: 10px;
+}
+
+.form label:not(.check) {
+  font-size: 1.0625rem;
+}
+
+/* bubbles rising behind the windows, like the poison flask (hidden for reduced motion) */
+.scenery {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .scenery {
+    display: block;
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .scenery span {
+    position: absolute;
+    bottom: -60px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 34% 30%, rgb(255 255 255 / 0.95) 0 14%, rgb(140 220 110 / 0.55) 16% 62%, rgb(46 125 34 / 0.45) 64%);
+    animation: bubble-rise 16s linear infinite backwards;
+  }
+  .scenery span:nth-child(even) {
+    background: radial-gradient(circle at 34% 30%, rgb(255 255 255 / 0.95) 0 14%, rgb(150 155 240 / 0.55) 16% 62%, rgb(84 88 196 / 0.45) 64%);
+  }
+  .scenery span:nth-child(1) { left: 6%; animation-delay: -2s; }
+  .scenery span:nth-child(2) { left: 18%; scale: 0.6; animation-duration: 19s; animation-delay: -9s; }
+  .scenery span:nth-child(3) { left: 31%; scale: 1.3; animation-duration: 22s; animation-delay: -14s; }
+  .scenery span:nth-child(4) { left: 47%; scale: 0.8; animation-delay: -6s; }
+  .scenery span:nth-child(5) { left: 62%; scale: 1.1; animation-duration: 18s; animation-delay: -11s; }
+  .scenery span:nth-child(6) { left: 74%; scale: 0.7; animation-duration: 21s; animation-delay: -3s; }
+  .scenery span:nth-child(7) { left: 86%; scale: 1.4; animation-duration: 24s; animation-delay: -17s; }
+  .scenery span:nth-child(8) { left: 94%; scale: 0.9; animation-duration: 17s; animation-delay: -8s; }
+
+  /* windows pop up with a slight 3D tilt and a bounce; fill mode backwards, so no transform stays behind
+     afterwards (a lasting transform would break position: fixed inside, like the confetti) */
+  .window-stack {
+    animation: window-pop 640ms cubic-bezier(0.34, 1.4, 0.64, 1) backwards;
+  }
+  /* no pop on the winner screen: a transform during it would pin the confetti to the window */
   .window-stack:has(.confetti) {
     animation: none;
   }
-  /* the Teams Party logo floats with a slight 3D tilt */
+  /* the Teams Party logo flips down, then floats with a slight 3D tilt */
   .window-logo {
-    animation: logo-float 6s ease-in-out infinite;
+    animation:
+      logo-flip 760ms cubic-bezier(0.34, 1.4, 0.64, 1) 160ms backwards,
+      logo-float 6s ease-in-out 0.92s infinite;
   }
-  @keyframes window-rise {
+  /* a glint runs across the main button every few seconds */
+  button.primary::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 40%;
+    background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.45), transparent);
+    transform: translateX(-150%);
+    animation: button-glint 5s ease-in-out 1.4s infinite;
+    pointer-events: none;
+  }
+  button.primary:disabled::after {
+    animation: none;
+  }
+  @keyframes window-pop {
     from {
       opacity: 0;
-      transform: translateY(14px) scale(0.985);
+      transform: perspective(900px) rotateX(22deg) translateY(28px) scale(0.9);
+    }
+  }
+  @keyframes logo-flip {
+    from {
+      opacity: 0;
+      transform: perspective(600px) rotateX(-95deg) translateY(-16px);
     }
   }
   @keyframes logo-float {
@@ -2218,5 +2400,105 @@ textarea {
     50% {
       transform: perspective(700px) rotateX(8deg) rotateY(6deg) translateY(-5px);
     }
+  }
+  @keyframes button-glint {
+    0%,
+    62% {
+      transform: translateX(-150%);
+    }
+    100% {
+      transform: translateX(360%);
+    }
+  }
+  @keyframes bubble-rise {
+    0% {
+      opacity: 0;
+      transform: translate3d(0, 0, 0);
+    }
+    10%,
+    80% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translate3d(36px, -115vh, 0);
+    }
+  }
+}
+
+/* host screen on a short share (1280x720 and similar): everything fits above the taskbar.
+   1920x1080 shares keep the big sizes above. */
+@media (max-height: 820px) {
+  .desktop-host {
+    padding-top: 8px;
+    padding-bottom: 46px; /* just clears the 44 px taskbar */
+  }
+  .desktop-host .window-stack-wide .window-logo {
+    width: clamp(200px, 22%, 300px);
+    margin-bottom: 6px;
+  }
+  .desktop-host .title-bar {
+    min-height: 40px;
+  }
+  .desktop-host .window-body {
+    padding: 12px 18px;
+  }
+  .desktop-host .host-lobby {
+    gap: 12px;
+  }
+  .desktop-host .qr {
+    width: 180px;
+    height: 180px;
+  }
+  .desktop-host .host-label {
+    font-size: 1.25rem;
+  }
+  .desktop-host .host-count {
+    font-size: 1.5rem;
+  }
+  .desktop-host .name-chips {
+    max-height: 26vh;
+  }
+  .desktop-host .name-chips li {
+    font-size: 1rem;
+  }
+  .desktop-host .host-round {
+    gap: 6px;
+    padding: 4px 0 8px;
+  }
+  .desktop-host .host-category {
+    font-size: min(clamp(2.5rem, 7vw, 5.5rem), 8vh);
+  }
+  .desktop-host .host-timer {
+    margin: 4px 0;
+    font-size: min(clamp(4rem, 14vw, 10rem), 18vh);
+  }
+  .desktop-host .host-poison {
+    font-size: min(clamp(3rem, 9vw, 7rem), 9vh);
+  }
+  .desktop-host .host-final {
+    font-size: min(clamp(1.75rem, 4vw, 3rem), 4.5vh);
+  }
+  .desktop-host .answer-bars {
+    margin-top: 4px;
+    gap: 3px;
+  }
+  .desktop-host .answer-bars li {
+    font-size: 1.0625rem;
+  }
+  .desktop-host .bar {
+    height: 16px;
+  }
+  .desktop-host .answer-chips {
+    margin-top: 6px;
+    gap: 4px;
+  }
+  .desktop-host .answer-chips li {
+    padding: 1px 8px;
+    font-size: 0.9375rem;
+  }
+  .desktop-host .answer-tally {
+    margin-top: 4px;
+    font-size: 1rem;
   }
 }

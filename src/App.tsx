@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react'
+import { Scenery } from './components/Scenery'
 import { SoundButton } from './components/SoundButton'
 import { TitleBarControls } from './components/titleBar'
 import { XpWindow } from './components/XpWindow'
@@ -15,6 +16,7 @@ export default function App() {
 
   return (
     <main className={path === '/host' ? 'desktop desktop-host' : 'desktop'}>
+      <Scenery />
       <Suspense
         fallback={
           <XpWindow title="MSC Poison Game">
