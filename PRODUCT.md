@@ -7,7 +7,7 @@ Client: Microsoft Student Community (MSC) NU Laguna, Gaming Committee. Builder: 
 
 The host shows a category (e.g. "NU-L Office"). Every alive player secretly submits an answer before the timer ends. The **most common answer is the poison** (decided Dec 4, [S06](docs/sprints/S06.md)): before the reveal, officers take out troll or off-category answers and group spellings of the same answer ("mango", "mangga", "manggo"), then tick the poison group(s). On reveal, everyone who gave the poison is eliminated, plus anyone who did not answer. Rounds repeat until the number of winners is reached (1 per game on Dec 5; with 2 to 5 left, a **sudden death** round makes the fastest answer win). A second mode, the **cam round**, keeps an officer-picked poison: players hold up a real item on their Teams camera and officers eliminate whoever shows the poison item.
 
-So the trick is to think of an answer nobody else will. Every round has a level (Narrow: many go out; Broad: few go out). Dec 5 plan: two games, text then cam, 1 winner each, certificates as prizes. See [decisions](docs/decisions.md).
+So the trick is to think of an answer nobody else will. Every round has a level (Narrow: many go out; Broad: few go out). Dec 5 plan: two games, both text (camera rounds were dropped after the 3 PM committee test), 1 winner each, certificates as prizes. See [decisions](docs/decisions.md).
 
 ## Users and roles
 
