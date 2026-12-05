@@ -46,7 +46,7 @@ export function Host() {
  * XP-style taskbar along the bottom of the shared screen: start pill, sound and
  * music switches, clock. In Teams, share with "Include computer sound" on.
  */
-function HostTaskbar() {
+export function HostTaskbar() {
   const now = useServerNow(1000)
   const { sfx: sound, music } = useSoundPrefs()
   return (
@@ -174,7 +174,7 @@ const BAR_LIMIT = 6
 // more answer groups than this: smaller headings so 100 players fit a 1280x800 share
 const COMPACT_AFTER = 12
 
-function HostRound({ game, round, players }: { game: Game; round: Round; players: Player[] }) {
+export function HostRound({ game, round, players }: { game: Game; round: Round; players: Player[] }) {
   const now = useServerNow(250)
   const results = useRoundResults(round, game.updated_at)
   const alive = players.filter((p) => p.status === 'alive').length
@@ -470,7 +470,7 @@ function useRevealedAnswers(round: Round, reloadRoster: () => Promise<void>) {
   return revealed && state?.roundId === round.id ? state.answers : null
 }
 
-function HostWinners({ game, players }: { game: Game; players: Player[] }) {
+export function HostWinners({ game, players }: { game: Game; players: Player[] }) {
   const winners = players.filter((p) => p.status === 'alive')
   useEffect(() => {
     sfx.win()

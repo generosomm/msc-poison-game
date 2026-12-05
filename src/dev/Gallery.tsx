@@ -1,6 +1,8 @@
 // Development only (never in the live build): every player screen with sample
 // data, so layouts can be checked on any screen size without joining a real game.
-// Open /dev?s=round, add &long=1 for worst-case names and answers. /dev?s=report: a 100-player game report. /dev?s=camtyped: a typed camera round. /dev?s=running: officer panel mid-round (&cam=1: typed camera round with its 30 s check).
+// Open /dev?s=round, add &long=1 for worst-case names and answers. &look=a|b|c: style directions under review.
+// /dev?s=host: the shared host screen mid-round (1280x720 check), /dev?s=hostwin: its winners screen. /dev?s=report: a 100-player game report. /dev?s=camtyped: a typed camera round. /dev?s=running: officer panel mid-round (&cam=1: typed camera round with its 30 s check).
+import { useLayoutEffect } from 'react'
 import { SoundButton } from '../components/SoundButton'
 import { TitleBarControls } from '../components/titleBar'
 import { buildReport, type RawReport, type ReportRound } from '../lib/report'
@@ -8,6 +10,7 @@ import type { Answer, Game, Player, Round } from '../lib/types'
 import { ReportView } from '../screens/AdminHistory'
 import { Roster } from '../screens/Admin'
 import { RoundsPanel } from '../screens/AdminRounds'
+import { HostRound, HostTaskbar, HostWinners } from '../screens/Host'
 import { XpWindow } from '../components/XpWindow'
 import type { RoundWithSecret } from '../lib/types'
 import { Eliminated, GameOver, Joined, JoinForm, RoundScreen } from '../screens/Player'
@@ -94,6 +97,33 @@ export function Gallery() {
   const q = new URLSearchParams(window.location.search)
   const s = q.get('s') ?? 'join'
   const long = q.get('long') === '1'
+  const look = q.get('look')
+  // a style direction for the whole page, and the host screen's wider desktop
+  useLayoutEffect(() => {
+    if (look) document.documentElement.dataset.look = look
+    else delete document.documentElement.dataset.look
+    document.querySelector('main')?.classList.toggle('desktop-host', s.startsWith('host'))
+  }, [look, s])
+  if (s === 'host' || s === 'hostwin') {
+    // shared screen: round 4 open with 47 s left, 38 of 60 still in (hostwin: 5 winners)
+    const ps: Player[] = Array.from({ length: 60 }, (_, i) => ({
+      id: `p${i}`, game_id: 'g', auth_uid: null, rejoin_allowed: false, full_name: `Player ${i + 1} Dela Cruz`,
+      status: i < (s === 'hostwin' ? 55 : 22) ? 'eliminated' : 'alive', eliminated_reason: null,
+      eliminated_round_id: null, eliminated_at: null, joined_at: new Date(NOW).toISOString(),
+    }))
+    const g: Game = { id: 'g', title: 'MSC Poison Game', phase: s === 'hostwin' ? 'ended' : 'playing', lobby_open: false, join_deadline: null, current_round_id: FAKE, target_winners: 5, created_at: new Date(NOW).toISOString(), updated_at: new Date(NOW).toISOString() }
+    const r: Round = {
+      id: FAKE, game_id: 'g', number: 4, mode: 'text', level: null, sudden_death: false, on_cam: false,
+      category: long ? 'Something you would bring to a beach outing with your blockmates' : 'A fruit', status: 'open',
+      started_at: new Date(NOW - 13_000).toISOString(), ends_at: new Date(NOW + 47_000).toISOString(), revealed_answer: null,
+    }
+    return (
+      <>
+        {s === 'hostwin' ? <HostWinners game={g} players={ps} /> : <HostRound game={g} round={r} players={ps} />}
+        <HostTaskbar />
+      </>
+    )
+  }
   if (s === 'next' || s === 'running') {
     // officer Next round panel mid-game: round 2 revealed (3 of 60 out), four rounds queued
     // &msc=1: 7 still in, 3 of them MSC officers (officers cannot win)

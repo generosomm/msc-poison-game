@@ -2231,3 +2231,448 @@ textarea {
     }
   }
 }
+
+/* ---------- style directions under review (Dec 5): /dev?look=a|b|c. The one Merwin picks stays; the others go. ----------
+   Rules for every look: animate transform and opacity only, no blur or backdrop-filter (cheap Android phones),
+   nothing lasting on .desktop/.window-stack/.window that would pin the winner confetti, all motion off for reduced motion. */
+
+.desktop {
+  overflow-x: clip; /* tilted or drifting pieces never cause sideways scrolling */
+}
+
+.scenery {
+  display: none;
+}
+
+:root[data-look] .window-stack {
+  position: relative;
+  z-index: 1; /* above the scenery */
+}
+
+:root[data-look] .scenery {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* every look: a bigger Teams Party logo (it was 180 px on phones) */
+:root[data-look] .window-logo {
+  width: clamp(230px, 64%, 360px);
+  margin-bottom: 12px;
+}
+
+:root[data-look] .window-stack-wide .window-logo {
+  width: clamp(260px, 34%, 440px);
+}
+
+/* ===== Look A: Luna Gloss. Polished XP: glossy title bar, deeper shadow, window swings open on a top hinge, clouds drift ===== */
+:root[data-look='a'] {
+  --title-bar: linear-gradient(180deg, #4a95f7 0%, #1f6fe0 9%, #0a58d0 45%, #0849b8 85%, #073c9e 100%);
+}
+
+:root[data-look='a'] .window {
+  border-radius: 10px 10px 6px 6px;
+  box-shadow:
+    0 3px 6px rgb(5 30 80 / 0.18),
+    0 22px 48px -10px rgb(5 30 80 / 0.5);
+}
+
+:root[data-look='a'] .title-bar {
+  position: relative;
+  overflow: hidden;
+  min-height: 44px;
+  border-radius: 8px 8px 0 0;
+}
+
+/* gloss on the top half of the title bar */
+:root[data-look='a'] .title-bar::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 50% 0;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.34), rgb(255 255 255 / 0.05));
+  pointer-events: none;
+}
+
+:root[data-look='a'] .title-bar h1,
+:root[data-look='a'] .title-controls {
+  position: relative;
+}
+
+:root[data-look='a'] .title-bar h1 {
+  font-size: 1.0625rem;
+}
+
+:root[data-look='a'] .window-body {
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(180deg, #f6f4ea 0, var(--window-body) 140px);
+}
+
+:root[data-look='a'] button {
+  border-radius: 4px;
+  transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root[data-look='a'] button.primary {
+  background: linear-gradient(180deg, #4fa83b 0%, #2e7d22 45%, #1f5f16 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    0 2px 0 #174a10;
+}
+
+@media (hover: hover) {
+  :root[data-look='a'] button:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+}
+
+:root[data-look='a'] button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* ===== Look B: Desktop Stack. Two tilted windows behind each window, keycap buttons, window turns in like a card ===== */
+:root[data-look='b'] .window {
+  position: relative;
+  border-radius: 9px 9px 5px 5px;
+  box-shadow:
+    0 2px 4px rgb(5 30 80 / 0.2),
+    0 28px 50px -12px rgb(5 30 80 / 0.55);
+}
+
+:root[data-look='b'] .title-bar {
+  min-height: 44px;
+}
+
+/* the windows "behind": title strip plus body, slightly turned */
+:root[data-look='b'] .window::before,
+:root[data-look='b'] .window::after {
+  content: '';
+  position: absolute;
+  inset: 0 -3px -3px;
+  z-index: -1;
+  border-radius: 9px 9px 5px 5px;
+  background: linear-gradient(180deg, #3a72d4 0 40px, #dcd8c6 40px);
+  box-shadow: 0 10px 24px rgb(5 30 80 / 0.22);
+  pointer-events: none;
+}
+
+:root[data-look='b'] .window::before {
+  transform: translate(16px, -18px) rotate(2.4deg);
+  opacity: 0.7;
+}
+
+:root[data-look='b'] .window::after {
+  transform: translate(-12px, -9px) rotate(-2.2deg);
+  opacity: 0.88;
+}
+
+:root[data-look='b'] button {
+  border-radius: 5px;
+  box-shadow: 0 3px 0 #8a8474;
+  transition: transform 90ms ease-out;
+}
+
+:root[data-look='b'] button.primary {
+  box-shadow: 0 3px 0 #123d0c;
+}
+
+@media (hover: hover) {
+  :root[data-look='b'] button:hover:not(:disabled) {
+    box-shadow:
+      inset 0 0 0 2px #f8b636,
+      0 3px 0 #8a8474;
+  }
+  :root[data-look='b'] button.primary:hover:not(:disabled) {
+    box-shadow:
+      inset 0 0 0 2px #f8b636,
+      0 3px 0 #123d0c;
+  }
+}
+
+:root[data-look='b'] button:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: none;
+}
+
+/* the taskbar and title-bar buttons stay flat */
+:root[data-look='b'] .tray-button,
+:root[data-look='b'] .title-bar button {
+  box-shadow: none;
+}
+
+/* ===== Look C: Party Pop. Teams-indigo title bars, rounder windows, pill buttons, bubbles rising like the poison flask ===== */
+:root[data-look='c'] {
+  --title-bar: linear-gradient(100deg, #0a52c8 0%, #3a56d0 55%, #5458c4 100%);
+  --frame: #3a4fb5;
+  --window-body: #f4f1e5;
+}
+
+:root[data-look='c'] .window {
+  border-radius: 16px 16px 12px 12px;
+  box-shadow: 0 26px 52px -14px rgb(30 25 110 / 0.55);
+}
+
+:root[data-look='c'] .title-bar {
+  min-height: 48px;
+  padding-inline: 14px 8px;
+  border-radius: 13px 13px 0 0;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35);
+}
+
+:root[data-look='c'] .title-bar h1 {
+  font-size: 1.125rem;
+  letter-spacing: 0.01em;
+}
+
+:root[data-look='c'] .window-body {
+  border-radius: 0 0 10px 10px;
+  padding: 20px 18px 18px;
+}
+
+:root[data-look='c'] button {
+  border-radius: 999px;
+  padding-inline: 22px;
+  transition: transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+:root[data-look='c'] .title-bar button,
+:root[data-look='c'] .tray-button {
+  border-radius: 6px;
+  padding-inline: 10px;
+}
+
+:root[data-look='c'] button.primary {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, #3c9a2a 0%, #2e7d22 50%, #1f5f16 100%);
+  box-shadow: 0 4px 12px -2px rgb(31 95 22 / 0.55);
+}
+
+@media (hover: hover) {
+  :root[data-look='c'] button:hover:not(:disabled) {
+    transform: scale(1.04);
+  }
+}
+
+:root[data-look='c'] button:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+/* B: the logo stands out of the page like a sticker (static shadow, drawn once) */
+:root[data-look='b'] .window-logo {
+  filter: drop-shadow(0 3px 0 rgb(43 47 138 / 0.55)) drop-shadow(0 10px 12px rgb(5 30 80 / 0.3));
+}
+
+/* C: softer, rounder fields and cards */
+:root[data-look='c'] input,
+:root[data-look='c'] select {
+  border: 2px solid #c4c0dc;
+  border-radius: 10px;
+}
+
+:root[data-look='c'] input:focus-visible,
+:root[data-look='c'] select:focus-visible {
+  border-color: #5458c4;
+  outline: 3px solid rgb(84 88 196 / 0.35);
+  outline-offset: 0;
+}
+
+:root[data-look='c'] .check input {
+  border-radius: 4px;
+}
+
+:root[data-look='c'] .notice,
+:root[data-look='c'] .notice-closed {
+  border-radius: 10px;
+}
+
+:root[data-look='c'] .notice summary {
+  border-radius: 10px;
+}
+
+:root[data-look='c'] .form label:not(.check) {
+  font-size: 1.0625rem;
+}
+
+/* ===== motion for the looks (all off for reduced motion) ===== */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-look] .scenery {
+    display: block;
+  }
+
+  /* A: window swings down from a top hinge, a shine runs across the title bar once, clouds drift */
+  :root[data-look='a'] .window-stack {
+    transform-origin: 50% 0;
+    animation: a-swing 560ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+  :root[data-look='a'] .title-bar::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 40%;
+    background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.4), transparent);
+    transform: translateX(-120%);
+    animation: a-shine 1100ms cubic-bezier(0.4, 0, 0.2, 1) 420ms both;
+    pointer-events: none;
+  }
+  :root[data-look='a'] .scenery span:nth-child(-n + 3) {
+    position: absolute;
+    left: -420px;
+    width: 420px;
+    height: 130px;
+    background:
+      radial-gradient(closest-side, rgb(255 255 255 / 0.8), rgb(255 255 255 / 0)) 0 40% / 48% 80% no-repeat,
+      radial-gradient(closest-side, rgb(255 255 255 / 0.85), rgb(255 255 255 / 0)) 35% 0 / 50% 100% no-repeat,
+      radial-gradient(closest-side, rgb(255 255 255 / 0.75), rgb(255 255 255 / 0)) 100% 45% / 52% 75% no-repeat;
+    opacity: 0.85;
+    animation: a-drift 90s linear infinite;
+  }
+  :root[data-look='a'] .scenery span:nth-child(1) {
+    top: 5%;
+    animation-delay: -20s;
+  }
+  :root[data-look='a'] .scenery span:nth-child(2) {
+    top: 15%;
+    scale: 0.7;
+    animation-duration: 120s;
+    animation-delay: -75s;
+  }
+  :root[data-look='a'] .scenery span:nth-child(3) {
+    top: 26%;
+    scale: 0.85;
+    animation-duration: 105s;
+    animation-delay: -50s;
+  }
+  :root[data-look='a'] .scenery span:nth-child(n + 4) {
+    display: none;
+  }
+  @keyframes a-swing {
+    from {
+      opacity: 0;
+      transform: perspective(900px) rotateX(-18deg) translateY(16px) scale(0.97);
+    }
+  }
+  @keyframes a-shine {
+    to {
+      transform: translateX(330%);
+    }
+  }
+  @keyframes a-drift {
+    to {
+      transform: translateX(calc(100vw + 840px));
+    }
+  }
+
+  /* B: the window turns in like a card, the windows behind fan out, the logo spins in */
+  :root[data-look='b'] .window-stack {
+    animation: b-turn 650ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+  :root[data-look='b'] .window::before,
+  :root[data-look='b'] .window::after {
+    animation: b-fan 700ms cubic-bezier(0.16, 1, 0.3, 1) 250ms backwards;
+  }
+  :root[data-look='b'] .window-logo {
+    animation:
+      b-spin 900ms cubic-bezier(0.16, 1, 0.3, 1) 150ms backwards,
+      logo-float 6s ease-in-out 1.05s infinite;
+  }
+  @keyframes b-turn {
+    from {
+      opacity: 0;
+      transform: perspective(1000px) rotateY(-26deg) rotateX(8deg) translateY(20px) scale(0.94);
+    }
+  }
+  @keyframes b-fan {
+    from {
+      opacity: 0;
+      transform: none;
+    }
+  }
+  @keyframes b-spin {
+    from {
+      opacity: 0;
+      transform: perspective(700px) rotateY(-120deg) scale(0.8);
+    }
+  }
+
+  /* C: the window pops up with a bounce, the logo flips down, bubbles rise, the main button glints */
+  :root[data-look='c'] .window-stack {
+    animation: c-pop 640ms cubic-bezier(0.34, 1.4, 0.64, 1) backwards;
+  }
+  :root[data-look='c'] .window-logo {
+    animation:
+      c-flip 760ms cubic-bezier(0.34, 1.4, 0.64, 1) 160ms backwards,
+      logo-float 6s ease-in-out 0.92s infinite;
+  }
+  :root[data-look='c'] button.primary::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 40%;
+    background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.45), transparent);
+    transform: translateX(-150%);
+    animation: c-glint 5s ease-in-out 1.4s infinite;
+    pointer-events: none;
+  }
+  :root[data-look='c'] .scenery span {
+    position: absolute;
+    bottom: -60px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 34% 30%, rgb(255 255 255 / 0.95) 0 14%, rgb(140 220 110 / 0.55) 16% 62%, rgb(46 125 34 / 0.45) 64%);
+    animation: c-rise 16s linear infinite backwards;
+  }
+  :root[data-look='c'] .scenery span:nth-child(even) {
+    background: radial-gradient(circle at 34% 30%, rgb(255 255 255 / 0.95) 0 14%, rgb(150 155 240 / 0.55) 16% 62%, rgb(84 88 196 / 0.45) 64%);
+  }
+  :root[data-look='c'] .scenery span:nth-child(1) { left: 6%; animation-delay: -2s; }
+  :root[data-look='c'] .scenery span:nth-child(2) { left: 18%; scale: 0.6; animation-duration: 19s; animation-delay: -9s; }
+  :root[data-look='c'] .scenery span:nth-child(3) { left: 31%; scale: 1.3; animation-duration: 22s; animation-delay: -14s; }
+  :root[data-look='c'] .scenery span:nth-child(4) { left: 47%; scale: 0.8; animation-delay: -6s; }
+  :root[data-look='c'] .scenery span:nth-child(5) { left: 62%; scale: 1.1; animation-duration: 18s; animation-delay: -11s; }
+  :root[data-look='c'] .scenery span:nth-child(6) { left: 74%; scale: 0.7; animation-duration: 21s; animation-delay: -3s; }
+  :root[data-look='c'] .scenery span:nth-child(7) { left: 86%; scale: 1.4; animation-duration: 24s; animation-delay: -17s; }
+  :root[data-look='c'] .scenery span:nth-child(8) { left: 94%; scale: 0.9; animation-duration: 17s; animation-delay: -8s; }
+  @keyframes c-pop {
+    from {
+      opacity: 0;
+      transform: perspective(900px) rotateX(22deg) translateY(28px) scale(0.9);
+    }
+  }
+  @keyframes c-flip {
+    from {
+      opacity: 0;
+      transform: perspective(600px) rotateX(-95deg) translateY(-16px);
+    }
+  }
+  @keyframes c-glint {
+    0%,
+    62% {
+      transform: translateX(-150%);
+    }
+    100% {
+      transform: translateX(360%);
+    }
+  }
+  @keyframes c-rise {
+    0% {
+      opacity: 0;
+      transform: translate3d(0, 0, 0);
+    }
+    10%,
+    80% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translate3d(36px, -115vh, 0);
+    }
+  }
+
+  /* every look: no entrance on the winner screen, so the confetti stays full screen */
+  :root[data-look] .window-stack:has(.confetti) {
+    animation: none;
+  }
+}
