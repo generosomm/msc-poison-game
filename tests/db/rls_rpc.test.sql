@@ -258,7 +258,17 @@ begin
   assert (public.save_round_preset(null, 'medium', 'Pet', 'cam')).poison is null, 'cam preset without poison';
   assert (public.save_round_preset(null, 'medium', 'Gadget', 'cam', ' Phone,   Laptop ')).poison = 'Phone, Laptop', 'cam preset with several poisons';
   perform pg_temp.expect_error(format('select public.save_round_preset(null, ''medium'', ''Long'', ''cam'', %L)', repeat('x', 81)), 'invalid_poison');
+  -- validated answers: comma list, spaces tidied, same answer once (first spelling kept), keys normalized
+  v := public.set_preset_answers(v.id, ' Jeepney , jeepney,E-Jeepney,,  Modern   Jeepney ');
+  assert v.answers = array['Jeepney', 'E-Jeepney', 'Modern Jeepney'], 'answers tidied: ' || v.answers::text;
+  assert v.answer_keys = array['jeepney', 'e jeepney', 'modern jeepney'],
+    'answer keys normalized like player answers';
+  assert (public.set_preset_answers(v.id, '')).answers = '{}', 'empty list clears';
+  perform public.set_preset_answers(v.id, 'Tricycle');
+  perform pg_temp.expect_error(format('select public.set_preset_answers(%L, %L)', v.id, repeat('x', 61)), 'invalid_answers');
+  perform pg_temp.expect_error(format('select public.set_preset_answers(%L, ''A'')', gen_random_uuid()), 'preset_not_found');
   v := public.save_round_preset(v.id, 'broad', 'Renamed preset');
+  assert v.answers = array['Tricycle'], 'rename keeps the answers';
   assert (select level = 'broad' and category = 'Renamed preset' from public.round_presets where id = v.id), 'rename and move level';
   -- same name in another level is fine
   perform public.save_round_preset(null, 'narrow', 'Renamed preset');
@@ -284,6 +294,7 @@ do $$ begin
   perform pg_temp.expect_error('select public.save_round_preset(null, ''narrow'', ''Sneaky'')', 'forbidden');
   perform pg_temp.expect_error(format('select public.delete_round_preset(%L)', (select id from public.round_presets limit 1)), 'forbidden');
   perform pg_temp.expect_error('select public.delete_round_presets(array[gen_random_uuid()])', 'forbidden');
+  perform pg_temp.expect_error(format('select public.set_preset_answers(%L, ''A'')', gen_random_uuid()), 'forbidden');
   perform pg_temp.expect_error(format('select public.create_round(%L, ''text'', ''Sneaky'', null, ''{}'', null, true)', pg_temp.id('game')), 'forbidden');
 end $$;
 reset role;

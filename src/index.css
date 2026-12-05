@@ -2149,3 +2149,26 @@ textarea {
   align-items: center;
   margin-bottom: 6px;
 }
+
+/* validated answers (Dec 5) */
+.preset-answers {
+  margin: 2px 0 8px 26px;
+}
+.preset-answers label {
+  display: block;
+  margin: 6px 0 4px;
+}
+.preset-answers textarea {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  font: inherit;
+}
+.answer-review .list-split th {
+  text-align: left;
+  background: #fff8d6;
+  font-weight: bold;
+}
+.answer-review .list-split.list-ok th {
+  background: #e5f4e4;
+}

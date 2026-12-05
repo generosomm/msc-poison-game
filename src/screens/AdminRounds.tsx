@@ -29,11 +29,11 @@ function roundKindArgs(mode: 'text' | 'cam', poison: string | null) {
 }
 
 /** A ready-made round from round_presets (officers only; the list is kept out of the site's code). */
-type Preset = { id: string; level: Level; mode: 'text' | 'cam'; category: string; poison: string | null }
+type Preset = { id: string; level: Level; mode: 'text' | 'cam'; category: string; poison: string | null; answers: string[] }
 
 function usePresets() {
   const [presets, setPresets] = useState<Preset[]>([])
-  const query = () => supabase.from('round_presets').select('id, level, mode, category, poison').order('position')
+  const query = () => supabase.from('round_presets').select('id, level, mode, category, poison, answers').order('position')
   const reload = useCallback(async () => {
     const { data } = await query()
     if (data) setPresets(data as Preset[])
@@ -382,6 +382,7 @@ function RunningRound({
     setMergeStore({ roundId: round.id, merges: next })
   }
   const groups = useMemo(() => groupAnswers(answers, secret?.poison_keys ?? [], merges), [answers, secret, merges])
+  const listed = useAnswerList(round.category, round.mode === 'text')
   const outIds = useMemo(() => new Set(players.filter((p) => p.status === 'eliminated').map((p) => p.id)), [players])
   // answers from players still in (a troll taken out mid-round no longer counts)
   const aliveAnswered = answers.filter((a) => !outIds.has(a.player_id)).length
@@ -540,6 +541,7 @@ function RunningRound({
             onToggle={togglePick}
             onGroup={groupRows}
             onUngroup={ungroupRow}
+            listed={listed}
             onChange={reloadAnswers}
           />
           <PlayerAnswers round={round} answers={answers} players={players} />
@@ -689,6 +691,37 @@ function SuddenDeathRunning({
   )
 }
 
+/** Validated answers (Nichole, Dec 5): the answer list of the ready-made text category with this round's name. */
+function useAnswerList(category: string, on: boolean) {
+  const [found, setFound] = useState<{ category: string; keys: Set<string> } | null>(null)
+  useEffect(() => {
+    if (!on) return
+    let live = true
+    // read again every 20 s, so a list saved during the round still counts
+    const load = () =>
+      supabase
+        .from('round_presets')
+        .select('category, answer_keys')
+        .eq('mode', 'text')
+        .then(({ data }) => {
+        if (!live) return
+        const name = category.trim().toLowerCase()
+        const keys = new Set<string>()
+        for (const p of (data ?? []) as { category: string; answer_keys: string[] }[]) {
+          if (p.category.trim().toLowerCase() === name) p.answer_keys.forEach((k) => keys.add(k))
+        }
+        setFound({ category, keys })
+      })
+    load()
+    const id = window.setInterval(load, 20_000)
+    return () => {
+      live = false
+      window.clearInterval(id)
+    }
+  }, [category, on])
+  return found?.category === category ? found.keys : new Set<string>()
+}
+
 /** Spelling groups made on this officer screen, kept across a reload for the round. */
 function loadMerges(roundId: string): Merges {
   try {
@@ -707,6 +740,7 @@ function AnswerReview({
   onToggle,
   onGroup,
   onUngroup,
+  listed,
   onChange,
 }: {
   round: RoundWithSecret
@@ -717,6 +751,8 @@ function AnswerReview({
   onToggle: (key: string) => void
   onGroup: (roots: string[]) => void
   onUngroup: (g: Group) => void
+  /** answer keys on this category's answer list (empty: no list, one table as before) */
+  listed: Set<string>
   onChange: () => void
 }) {
   const { busy, error, run } = useAction()
@@ -725,6 +761,11 @@ function AnswerReview({
   // rows ticked in the Group column (biggest first, so the group keeps the most common spelling's key)
   const [toGroup, setToGroup] = useState<Set<string>>(new Set())
   const selected = groups.filter((g) => toGroup.has(g.normalized) && liveKeys.has(g.normalized)).map((g) => g.normalized)
+  // with an answer list: answers not on it first (officers check those), listed ones below
+  const onList = (g: Group) => listed.size > 0 && g.keys.every((k) => listed.has(k))
+  const toCheck = groups.filter((g) => !onList(g))
+  const fine = groups.filter(onList)
+  const ordered = [...toCheck, ...fine]
 
   async function eliminateGroup(g: Group) {
     // a grouped row: rule out each spelling, one after another
@@ -784,10 +825,25 @@ function AnswerReview({
               </tr>
             </thead>
             <tbody>
-              {groups.map((g) => {
+              {ordered.map((g, i) => {
                 const isLive = liveKeys.has(g.normalized)
                 const isPicked = picked.has(g.normalized)
-                return (
+                const split =
+                  listed.size === 0 ? null : i === 0 && toCheck.length > 0 ? (
+                    <tr className="list-split" key="split-check">
+                      <th colSpan={5} scope="rowgroup">
+                        Not on the answer list: check these (<span className="tabular">{toCheck.length}</span>)
+                      </th>
+                    </tr>
+                  ) : i === toCheck.length ? (
+                    <tr className="list-split list-ok" key="split-ok">
+                      <th colSpan={5} scope="rowgroup">
+                        On the answer list (<span className="tabular">{fine.length}</span>): no need to check
+                      </th>
+                    </tr>
+                  ) : null
+                return [
+                  split,
                   <tr key={g.normalized} className={isPicked ? 'flag-poison' : g.flag === 'check' ? 'flag-check' : undefined}>
                     <td>
                       <input
@@ -839,8 +895,8 @@ function AnswerReview({
                         )
                       )}
                     </td>
-                  </tr>
-                )
+                  </tr>,
+                ]
               })}
             </tbody>
           </table>
@@ -1552,7 +1608,53 @@ function PresetRow({
           {error}
         </p>
       )}
+      {!cam && <PresetAnswers preset={preset} />}
     </li>
+  )
+}
+
+/** The validated answers of one text category: comma separated, saved on their own. */
+function PresetAnswers({ preset }: { preset: Preset }) {
+  const { busy, error, run } = useAction()
+  const [open, setOpen] = useState(false)
+  const [saved, setSaved] = useState(preset.answers ?? [])
+  const [text, setText] = useState(saved.join(', '))
+  async function save() {
+    const row = await run<Preset>('set_preset_answers', { p_id: preset.id, p_answers: text })
+    if (row) {
+      setSaved(row.answers)
+      setText(row.answers.join(', '))
+      setOpen(false)
+    }
+  }
+  return (
+    <div className="preset-answers">
+      <button type="button" className="small" aria-expanded={open} onClick={() => setOpen(!open)}>
+        Answer list (<span className="tabular">{saved.length}</span>)
+      </button>
+      {open && (
+        <>
+          <label>
+            Accepted answers for {preset.category}, separated by commas. During a round, answers not on this list show first
+            for checking.
+            <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. Jeepney, Tricycle, Bus" />
+          </label>
+          <div className="row">
+            <button type="button" className="small primary" disabled={busy} onClick={save}>
+              Save answer list
+            </button>
+            <button type="button" className="small" onClick={() => (setText(saved.join(', ')), setOpen(false))}>
+              Cancel
+            </button>
+          </div>
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+        </>
+      )}
+    </div>
   )
 }
 

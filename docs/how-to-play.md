@@ -99,6 +99,7 @@ To change the list, press **Edit list** beside "Ready-made rounds", then pick **
 - **Delete** one: **Delete**, then **Delete?** to confirm.
 - **Delete many**: tick the boxes beside the categories, or tick **Select all** (the whole list) or **Select all narrow / medium / broad** (one level), then press **Delete selected** and **Delete N?** to confirm. It cannot be undone.
 - **Add** one: type it in the "Add a … category" box at the end of a level (camera: the **Poison item** is optional; empty = players decide) and press **Add**.
+- **Answer list** (text categories): press **Answer list (n)** under a category, paste the accepted answers separated by commas (for example `Jeepney, Tricycle, Bus`) and press **Save answer list**. During a round of that category, answers **not** on the list show first under "check these", and listed answers sit below, so officers only need to check the top part. The round must have the same category name.
 - **Add many**: press **Add many …** under a level, paste one category per line, and press **Add all**. For camera rounds write just the category (players decide), or `category | poison items`, for example `Something you can wear | Hat, Cap`. Lines already in that level are skipped.
 
 Changes are saved for every game right away. Rounds already added to a game do not change: fix or delete those in **All rounds**. The same category cannot be in one level twice. Press **Done editing** to close the editor. Any camera poison items are secret: never share the officer page.

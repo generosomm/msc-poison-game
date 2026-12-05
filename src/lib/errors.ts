@@ -29,6 +29,7 @@ const MESSAGES: Record<string, string> = {
   invalid_category: 'Type a category (1 to 80 characters).',
   preset_exists: 'That category is already in this level.',
   preset_not_found: 'That category was already deleted. The list has been refreshed.',
+  invalid_answers: 'Each answer can be up to 60 characters, and a list up to 300 answers.',
   invalid_mode: 'Unknown round type.',
   sudden_death_text_only: 'Sudden death needs a text round. Pick or add a text round.',
   sudden_death_needs_two: 'Sudden death needs at least 2 players still in.',
