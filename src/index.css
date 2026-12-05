@@ -54,6 +54,17 @@ body {
   }
 }
 
+/* phones held upright: a tall crop of the same photo (540x960, about 60 KB), sharper and lighter */
+@media (max-width: 960px) and (orientation: portrait) {
+  .desktop {
+    background-image:
+      url('/bg-hills-portrait.webp'),
+      radial-gradient(120% 60% at 30% 100%, #5fae3e 0 45%, transparent 46%),
+      radial-gradient(140% 55% at 85% 105%, #4e9a33 0 45%, transparent 46%),
+      linear-gradient(180deg, #3f86e0 0%, #8cbcf2 55%, #b9d7f7 70%);
+  }
+}
+
 .window-stack {
   display: flex;
   flex-direction: column;
