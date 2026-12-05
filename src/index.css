@@ -36,10 +36,22 @@ body {
   display: grid;
   place-items: center;
   padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  /* photo: Isaac Maffeis on Unsplash (Unsplash License), Valle Imagna; the drawn hills show while it loads */
   background:
+    url('/bg-hills-1920.webp') center / cover no-repeat,
     radial-gradient(120% 60% at 30% 100%, #5fae3e 0 45%, transparent 46%),
     radial-gradient(140% 55% at 85% 105%, #4e9a33 0 45%, transparent 46%),
     linear-gradient(180deg, #3f86e0 0%, #8cbcf2 55%, #b9d7f7 70%);
+}
+
+@media (max-width: 960px) {
+  .desktop {
+    background-image:
+      url('/bg-hills-960.webp'),
+      radial-gradient(120% 60% at 30% 100%, #5fae3e 0 45%, transparent 46%),
+      radial-gradient(140% 55% at 85% 105%, #4e9a33 0 45%, transparent 46%),
+      linear-gradient(180deg, #3f86e0 0%, #8cbcf2 55%, #b9d7f7 70%);
+  }
 }
 
 .window {
