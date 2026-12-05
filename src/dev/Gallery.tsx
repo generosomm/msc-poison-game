@@ -1,6 +1,6 @@
 // Development only (never in the live build): every player screen with sample
 // data, so layouts can be checked on any screen size without joining a real game.
-// Open /dev?s=round, add &long=1 for worst-case names and answers. &look=a|b|c: style directions under review.
+// Open /dev?s=round, add &long=1 for worst-case names and answers.
 // /dev?s=host: the shared host screen mid-round (1280x720 check), /dev?s=hostwin: its winners screen. /dev?s=report: a 100-player game report. /dev?s=camtyped: a typed camera round. /dev?s=running: officer panel mid-round (&cam=1: typed camera round with its 30 s check).
 import { useLayoutEffect } from 'react'
 import { SoundButton } from '../components/SoundButton'
@@ -97,13 +97,10 @@ export function Gallery() {
   const q = new URLSearchParams(window.location.search)
   const s = q.get('s') ?? 'join'
   const long = q.get('long') === '1'
-  const look = q.get('look')
-  // a style direction for the whole page, and the host screen's wider desktop
+  // the host screen's wider desktop
   useLayoutEffect(() => {
-    if (look) document.documentElement.dataset.look = look
-    else delete document.documentElement.dataset.look
     document.querySelector('main')?.classList.toggle('desktop-host', s.startsWith('host'))
-  }, [look, s])
+  }, [s])
   if (s === 'host' || s === 'hostwin') {
     // shared screen: round 4 open with 47 s left, 38 of 60 still in (hostwin: 5 winners)
     const ps: Player[] = Array.from({ length: 60 }, (_, i) => ({
