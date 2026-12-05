@@ -10,7 +10,8 @@ Tonight has **two separate games**, and **both are Text mode** with the same rul
 
 1. Open the link (or scan the QR code on the shared Teams screen), type your **full name**, tick the privacy notice, and wait in the lobby.
 2. Join before the lobby closes: nobody new can join after the first round starts.
-3. After Game 1 ends, open the **same link** again and type your name again to join Game 2. Everyone can play Game 2, even players who went out in Game 1.
+3. **MSC officers** can play too, but cannot win: type **MSC** before your name (for example "MSC Althea Tagao").
+4. After Game 1 ends, open the **same link** again and type your name again to join Game 2. Everyone can play Game 2, even players who went out in Game 1.
 
 ## The rules (both games)
 
@@ -48,6 +49,7 @@ If something goes wrong (lag, a troll answer), the officers can **Undo** and pla
 - One answer per round, typed in the site. No answer before the timer = out.
 - The most common answer is the poison. Different spellings of the same answer count as one.
 - Troll, rude or off-category answers are taken out by the officers.
+- MSC officers play with **MSC** before their name and cannot win: when the game is down to the last 5, the Host marks officers still in as **Out**, so only members reach sudden death.
 - Lag or a wrong elimination: message the host in the Teams chat right away; officers can bring you back.
 
 ## Game 2
